@@ -33,8 +33,9 @@ textarea { width: 100%; background: var(--surface2); color: var(--texto); border
 .check { display: flex; gap: .5rem; align-items: flex-start; font-size: .85rem; }
 input[type=file], input[type=range] { width: 100%; }
 .dica { font-size: .75rem; color: var(--suave); }
-#gravadores { display: grid; gap: .8rem; max-height: 340px; overflow-y: auto; }
-.gravador { display: grid; gap: .35rem; }
+#gravadores { display: grid; gap: .8rem; max-height: 460px; overflow-y: auto; }
+.gravador { display: grid; gap: .35rem; border-left: 3px solid var(--vermelho); padding-left: .6rem; }
+.gravador.verificadora { border-color: var(--verde); }
 .gravador audio { width: 100%; }
 small { color: var(--suave); }
 
