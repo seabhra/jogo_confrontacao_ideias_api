@@ -21,21 +21,19 @@
     <canvas id="palco" width="1280" height="720" aria-label="Animação do duelo"></canvas>
     <section class="centro-controle">
     <div class="topico-atual">
-      <span class="rotulo">FRASE DE TREINAMENTO</span>
-      <h3 id="fraseTreino">"As urnas não elegeram bolsonaristas!"</h3>
+      <span class="rotulo" id="quemFala">FRASE DE TREINAMENTO</span>
+      <h3 id="fraseTreino"></h3>
     </div>
-    <p class="texto-calibracao">Segure o botão e leia tudo, com naturalidade: “Esta é a minha própria voz, e eu autorizo a criação de uma cópia dela para este duelo. As urnas não elegeram bolsonaristas! Será mesmo? Antes de acreditar numa frase, eu pergunto quem disse, quando disse e com que prova. Um número solto pode enganar. Uma manchete antiga pode parecer notícia de hoje. Por isso, confiro a fonte, comparo os dados e só depois compartilho. Se eu errar, volto atrás e corrijo. Conversar com calma dá trabalho, mas vale a pena. E você, já checou a informação que recebeu hoje?”</p>
     <!-- Painel de Gravação -->
     <div class="painel-gravacao" id="painelGravacao">
       <button id="btnGravar" class="btn-gravar">🎤 Segure para Falar</button>
-      <p class="dica-gravacao">Leia o texto acima em voz alta para calibrar a IA (30 s a 1 min).</p>
+      <p class="dica-gravacao">Segure, leia a frase acima com a sua voz e solte. A próxima fala aparece sozinha.</p>
+      <button id="btnRefazer" class="btn-link" hidden>↩ Refazer a fala anterior</button>
       <!-- Transcrição em Tempo Real -->
       <div class="transcricao-box" id="transcricaoBox" hidden>
         <span class="label-trans">Sua voz detectada:</span>
         <p id="textoTranscrito">...</p>
       </div>
-      <button id="btnGerar" class="btn-link" hidden>Gerar as falas que faltam</button>
-      <button id="btnRefazer" class="btn-link" hidden>Apagar minha voz</button>
     </div>
     <div class="audio-viz" id="audioViz">
       <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
@@ -142,7 +140,7 @@ Acho que é o melhor que vocês fazem.</textarea>
 </main>
 
 <footer class="rodape">
-  ⚠️ Voz e animação sintéticas · Encenação: confira as fontes · Use HTTPS ou localhost
+  ⚠️ Animação sintética · Encenação: confira as fontes · Use HTTPS ou localhost
 </footer>
 <script src="app.js"></script>
 </body>
