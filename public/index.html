@@ -13,7 +13,6 @@
 <header class="topo">
   <div class="rodada-box"><span class="rotulo">TREINAMENTO DE VOZ</span></div>
   <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1></div>
-  <button id="btnReplay" class="mini">↺ Reiniciar</button>
 </header>
 
 <main class="arena-dialogo">
@@ -22,8 +21,7 @@
   <section class="painel-lateral esquerda">
     <div class="avatar-wrapper">
       <div class="avatar-circle espelhado" id="wrapConvicta">
-        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Convicta" id="imgConvicta">
-        <!-- Overlay de Boca para Lip Sync Simulado -->
+        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Convicta">
         <canvas id="mouthConvicta" class="mouth-overlay" width="60" height="30"></canvas>
       </div>
       <span class="tag-nome">Pessoa Convicta</span>
@@ -31,28 +29,28 @@
     </div>
   </section>
 
-  <!-- CENTRO: CONTROLES E TRANSCRIÇÃO -->
+  <!-- CENTRO: CONTROLES -->
   <section class="centro-controle">
     <div class="topico-atual">
       <span class="rotulo">FRASE DE TREINAMENTO</span>
-      <h3 id="fraseTreino">"As urnas não elegeram bolsonaristas!"</h3>
+      <h3>"As urnas não elegeram bolsonaristas!"</h3>
     </div>
 
-    <!-- Painel de Gravação -->
-    <div class="painel-gravacao" id="painelGravacao">
+    <!-- Botão de Ativação Inicial (Crucial para Chrome) -->
+    <button id="btnAtivarMic" class="btn-ativar">🔒 Clique para Ativar Microfone</button>
+
+    <div class="painel-gravacao" id="painelGravacao" hidden>
       <button id="btnGravar" class="btn-gravar">🎤 Segure para Falar</button>
-      <p class="dica-gravacao">Leia a frase acima em voz alta para calibrar a IA.</p>
+      <p class="dica-gravacao">Leia a frase acima em voz alta.</p>
       
-      <!-- Transcrição em Tempo Real -->
       <div class="transcricao-box" id="transcricaoBox" hidden>
-        <span class="label-trans">Sua voz detectada:</span>
+        <span class="label-trans">Detectado:</span>
         <p id="textoTranscrito">...</p>
       </div>
     </div>
 
-    <div class="status-debate" id="statusDebate">Aguardando sua voz...</div>
+    <div class="status-debate" id="statusDebate">Sistema pronto. Ative o mic.</div>
     
-    <!-- Visualizador de Áudio -->
     <div class="audio-viz" id="audioViz">
       <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
     </div>
@@ -62,7 +60,7 @@
   <section class="painel-lateral direita">
     <div class="avatar-wrapper">
       <div class="avatar-circle" id="wrapVerificadora">
-        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Verificadora" id="imgVerificadora">
+        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Verificadora">
         <canvas id="mouthVerificadora" class="mouth-overlay" width="60" height="30"></canvas>
       </div>
       <span class="tag-nome">Pessoa Verificadora</span>
@@ -72,7 +70,7 @@
 </main>
 
 <footer class="rodape">
-  🎧 Microfone necessário · Vozes sintetizadas em tempo real
+  ⚠️ Use localhost ou HTTPS · Chrome/Edge recomendados
 </footer>
 
 <script src="app.js"></script>
