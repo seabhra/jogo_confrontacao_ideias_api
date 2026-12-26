@@ -3,11 +3,10 @@
    Guardrails: avatar do usuário (consentimento) ou fictício; diálogo de fontes reais com
    fonte/hora; voz de verificação sintética rotulada. Sem síntese de terceiros. */
 
-
 "use strict";
 const $ = s => document.querySelector(s);
 
-// Roteiro exato do vídeo
+// Roteiro do vídeo
 const ROTEIRO = [
   { lado: 'convicta', texto: "Flávio Bolsonaro fugiu do Brasil porque a gente vive numa ditadura de esquerda e numa perseguição." },
   { lado: 'verificadora', texto: "Dos 26 estados e o Distrito Federal, quantos governadores bolsonaristas foram eleitos nessa eleição?" },
@@ -45,52 +44,86 @@ const ROTEIRO = [
 
 let indiceAtual = 0;
 let conviccao = 100;
+const synth = window.speechSynthesis;
+let voices = [];
 
-function adicionarMensagem(lado, texto) {
-  const container = $(lado === 'convicta' ? '#chatConvicta' : '#chatVerificadora');
-  
-  // Cria o balão
-  const balao = document.createElement('div');
-  balao.className = `balao-msg ${lado}`;
-  balao.innerText = texto;
-  container.appendChild(balao);
-  
-  // Scroll automático para baixo
-  container.scrollTop = container.scrollHeight;
-  
-  // Atualiza status central
-  $('#statusDebate').innerText = lado === 'convicta' ? "Pessoa Convicta falando..." : "Pessoa Verificadora questionando...";
-  
-  // Efeito visual na barra de convicção (simulado)
-  if (lado === 'verificadora') {
-    conviccao = Math.max(0, conviccao - 3);
-    $('#barraConvFill').style.width = conviccao + '%';
-  }
-}
+// Carregar vozes disponíveis
+function loadVoices() { voices = synth.getVoices(); }
+loadVoices();
+if (speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = loadVoices;
 
-function executarProximoTurno() {
+function falar(turno) {
   if (indiceAtual >= ROTEIRO.length) {
-    $('#statusDebate').innerText = "✅ Diálogo concluído.";
-    $('#statusDebate').style.color = "var(--verde)";
+    $('#statusDebate').innerText = "✅ Debate encerrado.";
+    $('#audioViz').classList.remove('ativo');
     return;
   }
 
-  const turno = ROTEIRO[indiceAtual];
+  // Limpar estados anteriores
+  $('#wrapConvicta').className = 'avatar-circle espelhado';
+  $('#wrapVerificadora').className = 'avatar-circle';
   
-  // Simula um pequeno delay de "pensamento" antes de falar
-  setTimeout(() => {
-    adicionarMensagem(turno.lado, turno.texto);
-    indiceAtual++;
+  // Configurar estado visual do falante atual
+  const wrapId = turno.lado === 'convicta' ? '#wrapConvicta' : '#wrapVerificadora';
+  const classeFala = turno.lado === 'convicta' ? 'falando-convicta' : 'falando-verificadora';
+  $(wrapId).classList.add(classeFala);
+  
+  // Ativar visualizador de áudio
+  $('#audioViz').classList.add('ativo');
+  $('#statusDebate').innerText = turno.lado === 'convicta' ? "Pessoa Convicta falando..." : "Pessoa Verificadora questionando...";
+
+  // Configurar TTS
+  const utterance = new SpeechSynthesisUtterance(turno.texto);
+  utterance.lang = 'pt-BR';
+  utterance.rate = 1.05; // Um pouco mais rápido para soar natural
+  
+  // Tentar encontrar uma voz brasileira masculina/feminina específica se disponível
+  const vozPT = voices.find(v => v.lang === 'pt-BR' && v.name.includes('Google')) || voices.find(v => v.lang === 'pt-BR');
+  if (vozPT) utterance.voice = vozPT;
+
+  // Eventos de início e fim da fala
+  utterance.onstart = () => { /* Glow já ativado acima */ };
+  utterance.onend = () => {
+    $(wrapId).classList.remove(classeFala);
+    $('#audioViz').classList.remove('ativo');
     
-    // Calcula o tempo para a próxima fala baseado no tamanho do texto atual
-    // Textos longos demoram mais para serem "lidos" pelo jogador
-    const tempoLeitura = Math.min(4000, Math.max(1500, turno.texto.length * 40));
-    
-    setTimeout(executarProximoTurno, tempoLeitura);
-  }, 800); // Delay inicial fixo de 0.8s entre turnos
+    // Atualizar barra de convicção se foi a verificadora
+    if (turno.lado === 'verificadora') {
+      conviccao = Math.max(10, conviccao - 3.5);
+      $('#barraConvFill').style.width = conviccao + '%';
+    }
+
+    // Próximo turno após pequeno delay
+    setTimeout(() => {
+      indiceAtual++;
+      falar(ROTEIRO[indiceAtual]);
+    }, 800);
+  };
+
+  utterance.onerror = (e) => {
+    console.error("Erro TTS:", e);
+    // Fallback em caso de erro: pula para o próximo
+    setTimeout(() => {
+      indiceAtual++;
+      falar(ROTEIRO[indiceAtual]);
+    }, 1000);
+  };
+
+  synth.cancel(); // Cancela qualquer fala anterior
+  synth.speak(utterance);
 }
 
-// Inicia a demo automaticamente ao carregar a página
+// Iniciar
 window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(executarProximoTurno, 1000);
+  setTimeout(() => falar(ROTEIRO[0]), 1000);
 });
+
+$('#btnReplay').onclick = () => {
+  synth.cancel();
+  indiceAtual = 0;
+  conviccao = 100;
+  $('#barraConvFill').style.width = '100%';
+  $('#wrapConvicta').className = 'avatar-circle espelhado';
+  $('#wrapVerificadora').className = 'avatar-circle';
+  falar(ROTEIRO[0]);
+};
