@@ -5,73 +5,66 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Duelo da Realidade — Voz & Lip Sync</title>
 <link rel="stylesheet" href="styles.css">
-  
 </head>
 <body>
 <div class="bg-aurora"></div>
 <div class="bg-grain"></div>
 
 <header class="topo">
-  <div class="rodada-box"><span class="rotulo">TREINAMENTO DE VOZ</span></div>
+  <span class="rotulo">TREINAMENTO DE VOZ</span>
   <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1></div>
 </header>
 
-<main class="arena-dialogo">
-  
-  <!-- LADO ESQUERDO: CONVICTA -->
-  <section class="painel-lateral esquerda">
-    <div class="avatar-wrapper">
-      <div class="avatar-circle espelhado" id="wrapConvicta">
-        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Convicta">
-        <canvas id="mouthConvicta" class="mouth-overlay" width="60" height="30"></canvas>
-      </div>
-      <span class="tag-nome">Pessoa Convicta</span>
-      <div class="barra-conviccao"><div class="fill" id="barraConvFill" style="width: 100%"></div></div>
+<main class="estudio">
+  <section class="tela">
+    <canvas id="palco" width="1280" height="720" aria-label="Animação do duelo"></canvas>
+    <div class="player">
+      <button id="btnPlay" class="btn principal">▶ Iniciar duelo</button>
+      <button id="btnStop" class="btn" disabled>■ Parar</button>
+      <label class="check"><input type="checkbox" id="chkLoop"> Repetir</label>
     </div>
+    <p class="status-debate" id="statusDebate" role="status">Pronto. Aperte “Iniciar duelo”.</p>
+    <ul class="fontes" id="listaFontes"></ul>
   </section>
 
-  <!-- CENTRO: CONTROLES -->
-  <section class="centro-controle">
-    <div class="topico-atual">
-      <span class="rotulo">FRASE DE TREINAMENTO</span>
-      <h3>"As urnas não elegeram bolsonaristas!"</h3>
+  <aside class="ajustes">
+    <div class="bloco">
+      <label class="rotulo" for="inpFrase">ALEGAÇÃO EM TESTE</label>
+      <textarea id="inpFrase" rows="2">As urnas não elegeram bolsonaristas!</textarea>
     </div>
 
-    <!-- Botão de Ativação Inicial (Crucial para Chrome) -->
-    <button id="btnAtivarMic" class="btn-ativar">🔒 Clique para Ativar Microfone</button>
+    <div class="bloco">
+      <span class="rotulo">SUA IMAGEM (PESSOA CONVICTA)</span>
+      <label class="check"><input type="checkbox" id="chkConsent">
+        A imagem é minha, é fictícia ou tenho autorização de quem aparece nela.</label>
+      <input type="file" id="inpImagem" accept="image/png,image/jpeg,image/webp" disabled>
+      <p class="dica">Depois do envio, <b>toque na boca</b> da imagem no palco. A imagem não sai do seu aparelho.</p>
+      <label class="dica" for="rngBoca">Largura da boca</label>
+      <input type="range" id="rngBoca" min="40" max="220" value="100">
+      <button id="btnAvatarPadrao" class="btn">Voltar ao avatar fictício</button>
+    </div>
 
-    <div class="painel-gravacao" id="painelGravacao" hidden>
-      <button id="btnGravar" class="btn-gravar">🎤 Segure para Falar</button>
-      <p class="dica-gravacao">Leia a frase acima em voz alta.</p>
-      
-      <div class="transcricao-box" id="transcricaoBox" hidden>
-        <span class="label-trans">Detectado:</span>
-        <p id="textoTranscrito">...</p>
+    <div class="bloco">
+      <span class="rotulo">SUA VOZ</span>
+      <div class="gravador" data-slot="abertura">
+        <b>1. Abertura</b> <small>leia a alegação</small>
+        <button class="btn gravar">🎤 Gravar</button>
+        <audio controls hidden></audio>
+        <a class="baixar" hidden>Baixar</a>
       </div>
-    </div>
-
-    <div class="status-debate" id="statusDebate">Sistema pronto. Ative o mic.</div>
-    
-    <div class="audio-viz" id="audioViz">
-      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-    </div>
-  </section>
-
-  <!-- LADO DIREITO: VERIFICADORA -->
-  <section class="painel-lateral direita">
-    <div class="avatar-wrapper">
-      <div class="avatar-circle" id="wrapVerificadora">
-        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Verificadora">
-        <canvas id="mouthVerificadora" class="mouth-overlay" width="60" height="30"></canvas>
+      <div class="gravador" data-slot="replica">
+        <b>2. Réplica</b> <small>responda à verificação</small>
+        <button class="btn gravar">🎤 Gravar</button>
+        <audio controls hidden></audio>
+        <a class="baixar" hidden>Baixar</a>
       </div>
-      <span class="tag-nome">Pessoa Verificadora</span>
+      <p class="dica">Sem gravação, uma voz sintética fala por você. A legenda automática, quando disponível, usa o serviço de voz do navegador.</p>
     </div>
-  </section>
-
+  </aside>
 </main>
 
 <footer class="rodape">
-  ⚠️ Use localhost ou HTTPS · Chrome/Edge recomendados
+  ⚠️ Animação sintética · Manchete não é prova: abra a fonte · Use HTTPS ou localhost
 </footer>
 <script src="live.js"></script>
 <script src="app.js"></script>
