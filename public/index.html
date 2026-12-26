@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Duelo da Realidade — Demo Automática</title>
+<title>Duelo da Realidade — Modo Cinemático</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,30 +11,37 @@
 <div class="bg-grain"></div>
 
 <header class="topo">
-  <div class="rodada-box"><span class="rotulo">DEMO AUTOMÁTICA</span></div>
-  <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1><p>A verdade não precisa gritar. Precisa de evidências.</p></div>
+  <div class="rodada-box"><span class="rotulo">MODO CINEMÁTICO</span></div>
+  <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1><p>A verdade não precisa gritar. Precisa ser ouvida.</p></div>
+  <button id="btnReplay" class="mini">↺ Reiniciar</button>
 </header>
 
 <main class="arena-dialogo">
+  
   <!-- LADO ESQUERDO: CONVICTA -->
   <section class="painel-lateral esquerda">
     <div class="avatar-wrapper">
       <div class="avatar-circle espelhado" id="wrapConvicta">
         <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Convicta">
+        <div class="speaking-indicator" id="indConvicta"></div>
       </div>
       <span class="tag-nome">Pessoa Convicta</span>
       <div class="barra-conviccao"><div class="fill" id="barraConvFill" style="width: 100%"></div></div>
     </div>
-    <div class="historico-chat" id="chatConvicta"></div>
   </section>
 
-  <!-- CENTRO: TEMA -->
+  <!-- CENTRO: STATUS -->
   <section class="centro-controle">
     <div class="topico-atual">
       <span class="rotulo">TEMA EM DEBATE</span>
       <h3 id="tituloTopico">Perseguição Política vs. Justiça</h3>
     </div>
-    <div class="status-debate" id="statusDebate">Iniciando diálogo...</div>
+    <div class="status-debate" id="statusDebate">Aguardando início...</div>
+    
+    <!-- Visualizador de Áudio Central (Opcional) -->
+    <div class="audio-viz" id="audioViz">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+    </div>
   </section>
 
   <!-- LADO DIREITO: VERIFICADORA -->
@@ -42,15 +49,16 @@
     <div class="avatar-wrapper">
       <div class="avatar-circle" id="wrapVerificadora">
         <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Verificadora">
+        <div class="speaking-indicator" id="indVerificadora"></div>
       </div>
       <span class="tag-nome">Pessoa Verificadora</span>
     </div>
-    <div class="historico-chat" id="chatVerificadora"></div>
   </section>
+
 </main>
 
 <footer class="rodape">
-  🏆 PONTUAÇÃO: precisão + evidência + raciocínio crítico
+  🎧 Use fones de ouvido para melhor experiência · Vozes geradas por IA
 </footer>
 
 <script src="app.js"></script>
