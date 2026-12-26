@@ -7,27 +7,126 @@
 const $ = s => document.querySelector(s);
 
 /* ==========================================
-   SISTEMA DE DEBATE / DIÁLOGO (NOVO)
+   CONFIGURAÇÃO E UPLOAD DE AVATAR
+   ========================================== */
+let avatarAtual = null; // Pode ser string (emoji) ou base64 (imagem)
+
+// Presets rápidos
+const PRESETS = ["🧑‍💻", "🕵️‍♂️", "👩‍⚖️", "🧙‍♀️", "🤖", "👽"];
+const presetsContainer = $('#presetsRapidos');
+PRESETS.forEach(p => {
+  const btn = document.createElement('button');
+  btn.className = 'preset-btn'; btn.innerText = p;
+  btn.onclick = () => definirAvatar(p);
+  presetsContainer.appendChild(btn);
+});
+
+// Lógica de Upload de Imagem
+$('#inputAvatarFile').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  // Validação simples de tamanho (2MB)
+  if (file.size > 2 * 1024 * 1024) {
+    toast("Imagem muito grande! Máx 2MB.");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    definirAvatar(event.target.result);
+  };
+  reader.readAsDataURL(file);
+});
+
+function definirAvatar(valor) {
+  avatarAtual = valor;
+  $('#previewAvatar').src = typeof valor === 'string' && valor.startsWith('data:') ? valor : `https://via.placeholder.com/150/161d38/eef1ff?text=${encodeURIComponent(valor)}`;
+  
+  // Habilitar botão de iniciar se tiver tema e avatar
+  verificarProntoParaJogar();
+  sfx.click();
+}
+
+/* ==========================================
+   SISTEMA DE TEMAS E INÍCIO
    ========================================== */
 const BancoDeTemas = [
   { id: 'eleicoes', titulo: 'Integridade das Eleições', afirmacoes: ["As urnas eletrônicas não são auditáveis.", "Flávio Bolsonaro fugiu por perseguição política."] },
-  { id: 'vacinas', titulo: 'Saúde e Vacinas', afirmacoes: ["As vacinas causam mais mortes que a doença.", "A cloroquina foi proibida por interesses."] }
+  { id: 'vacinas', titulo: 'Saúde e Vacinas', afirmacoes: ["As vacinas causam mais mortes que a doença.", "A cloroquina foi proibida por interesses."] },
+  { id: 'economia', titulo: 'Economia e Inflação', afirmacoes: ["O preço dos alimentos subiu 50% por culpa do governo atual.", "O desemprego nunca esteve tão baixo na história."] }
 ];
 
+let temaSelecionado = null;
+
+// Renderizar temas
+const grid = $('#gridTemas');
+BancoDeTemas.forEach(t => {
+  const btn = document.createElement('button');
+  btn.className = 'card-tema'; btn.innerText = t.titulo;
+  btn.onclick = () => {
+    document.querySelectorAll('.card-tema').forEach(b => b.classList.remove('selecionado'));
+    btn.classList.add('selecionado');
+    temaSelecionado = t;
+    verificarProntoParaJogar();
+    sfx.click();
+  };
+  grid.appendChild(btn);
+});
+
+// Input customizado
+$('#inputTemaCustom').addEventListener('input', (e) => {
+  document.querySelectorAll('.card-tema').forEach(b => b.classList.remove('selecionado'));
+  if(e.target.value.trim()) {
+    temaSelecionado = { titulo: e.target.value.trim(), afirmacoes: [e.target.value.trim()] };
+    verificarProntoParaJogar();
+  } else {
+    temaSelecionado = null;
+    verificarProntoParaJogar();
+  }
+});
+
+function verificarProntoParaJogar() {
+  const btn = $('#btnComecarJogo');
+  if (temaSelecionado && avatarAtual) {
+    btn.classList.add('ativo');
+    btn.disabled = false;
+  } else {
+    btn.classList.remove('ativo');
+    btn.disabled = true;
+  }
+}
+
+// Iniciar Jogo
+$('#btnComecarJogo').onclick = () => DebateSystem.iniciar(temaSelecionado);
+
+/* ==========================================
+   SISTEMA DE DEBATE / DIÁLOGO
+   ========================================== */
 const DebateSystem = {
   temaAtual: null, turno: 0, conviccao: 95, ativo: false,
 
-  iniciar(temaId) {
-    this.temaAtual = typeof temaId === 'string' && BancoDeTemas.find(t => t.id === temaId) 
-                     ? BancoDeTemas.find(t => t.id === temaId)
-                     : { titulo: temaId, afirmacoes: [temaId] };
-    
+  iniciar(tema) {
+    this.temaAtual = tema;
     $('#telaSelecao').hidden = true;
     $('#arenaDialogo').hidden = false;
+    $('.rodada-box .rotulo').innerText = "DEBATE EM ANDAMENTO";
     $('#tituloTopico').innerText = this.temaAtual.titulo;
+    
+    // Aplicar avatar nos dois lados
+    const src = avatarAtual;
+    const isImg = typeof src === 'string' && src.startsWith('data:');
+    const htmlContent = isImg 
+      ? `<img src="${src}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` 
+      : `<span style="font-size:3.5rem;line-height:100px;display:block">${src}</span>`;
+      
+    $('#imgConvicta').innerHTML = htmlContent;
+    $('#imgVerificadora').innerHTML = htmlContent;
+
     this.conviccao = 95; this.turno = 0; this.ativo = true;
     this.atualizarBarra();
     this.proximoTurno();
+    sfx.win(); // Som de início
   },
 
   proximoTurno() {
@@ -44,7 +143,7 @@ const DebateSystem = {
     balao.innerText = texto;
     container.appendChild(balao);
     container.scrollTop = container.scrollHeight;
-    sfx.click(); // Som sutil
+    sfx.click();
   },
 
   gerarOpcoes(afirmacao) {
@@ -71,7 +170,10 @@ const DebateSystem = {
     
     if (this.conviccao <= 0) {
       this.ativo = false;
-      setTimeout(() => alert("✅ Você venceu o debate! A convicção caiu a zero."), 1000);
+      setTimeout(() => {
+        alert("✅ Você venceu o debate! A convicção caiu a zero.");
+        location.reload(); // Reinicia para novo duelo
+      }, 1000);
     } else {
       setTimeout(() => this.proximoTurno(), 1500);
     }
@@ -80,32 +182,16 @@ const DebateSystem = {
   atualizarBarra() { $('#barraConvFill').style.width = this.conviccao + '%'; }
 };
 
-// Inicialização dos Temas na Tela Inicial
-const grid = $('#gridTemas');
-if(grid) {
-  BancoDeTemas.forEach(t => {
-    const btn = document.createElement('button');
-    btn.className = 'card-tema'; btn.innerText = t.titulo;
-    btn.onclick = () => DebateSystem.iniciar(t.id);
-    grid.appendChild(btn);
-  });
-}
-$('#btnIniciarCustom').onclick = () => {
-  const val = $('#inputTemaCustom').value;
-  if(val) DebateSystem.iniciar(val);
-};
 $('#btnEnviarLivre').onclick = () => {
   const val = $('#inputLivre').value;
-  if(val) { DebateSystem.responder(val); $('#inputLivre').value = ''; }
+  if(val && DebateSystem.ativo) { DebateSystem.responder(val); $('#inputLivre').value = ''; }
 };
 
 
 /* ==========================================
-   LÓGICA ORIGINAL DO JOGO (MANTIDA)
+   UTILITÁRIOS (Áudio, Partículas, Toast)
    ========================================== */
-const estado = { rodada: 0, pontos: { precisao: 0, evidencia: 0, raciocinio: 0 }, mudo: false, avatar: null };
-
-/* Áudio & Partículas (Mantidas do original) */
+const estado = { mudo: false };
 let AC = null;
 function ac() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(_) {} if(AC && AC.state==="suspended") AC.resume(); return AC; }
 function tom(freq, dur, tipo="sine", vol=.12) { const c=ac(); if(!c||estado.mudo) return; const o=c.createOscillator(), g=c.createGain(); o.type=tipo; o.frequency.value=freq; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime+dur); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+dur+.02); }
@@ -118,36 +204,9 @@ sizeFx(); addEventListener("resize", sizeFx);
 function burst(x,y,cores,n=20){ for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, sp=2+Math.random()*5; parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,life:1,cor:cores[i%cores.length],r:2+Math.random()*3}); } if(!fxRun){fxRun=true;requestAnimationFrame(loopFx);} }
 function loopFx(){ fxc.clearRect(0,0,innerWidth,innerHeight); parts=parts.filter(p=>p.life>0); for(const p of parts){ p.x+=p.vx; p.y+=p.vy; p.vy+=.12; p.life-=.02; fxc.globalAlpha=Math.max(0,p.life); fxc.fillStyle=p.cor; fxc.beginPath(); fxc.arc(p.x,p.y,p.r,0,Math.PI*2); fxc.fill(); } if(parts.length) requestAnimationFrame(loopFx); else fxRun=false; }
 
-/* Avatar & Modais */
-const AVATARES = ["🧑‍💻","🕵️‍♂️","👩‍⚖️","🧙‍♀️"];
-function aplicarAvatar(){
-  const a = estado.avatar || {tipo:"emoji",valor:AVATARES[0]};
-  const html = a.tipo==="img" ? `<img src="${a.valor}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : `<span style="font-size:3rem">${a.valor}</span>`;
-  $('#imgConvicta').outerHTML = `<img src="https://via.placeholder.com/150" class="avatar-img espelhado" id="imgConvicta" alt="Convicta">`; // Reset para img base
-  $('#imgVerificadora').outerHTML = `<img src="https://via.placeholder.com/150" class="avatar-img" id="imgVerificadora" alt="Verificadora">`; // Reset
-  
-  // Aplicando emoji sobre a imagem base via overlay ou substituindo src se for emoji
-  if(a.tipo === "emoji") {
-     // Em um cenário real, usaríamos um canvas para desenhar o emoji na foto, 
-     // aqui simplificamos trocando o src por um placeholder colorido ou mantendo a foto
-     toast("Avatar definido: " + a.valor);
-  }
-}
+function toast(m){ const t=document.createElement("div"); t.className="toast visivel"; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2000); }
 
-function abrirModal(id){ $("#"+id).classList.add("aberto"); }
-function fecharModais(){ document.querySelectorAll(".modal.aberto").forEach(m=>m.classList.remove("aberto")); }
-document.addEventListener("click", e=>{ if(e.target.matches("[data-fechar]") || e.target.classList.contains("modal")) fecharModais(); });
-
-$("#presets").innerHTML = AVATARES.map(e=>`<button data-emoji="${e}" style="font-size:2rem;padding:10px;background:none;border:none;cursor:pointer">${e}</button>`).join("");
-$("#presets").addEventListener("click", e=>{ const b=e.target.closest("[data-emoji]"); if(!b) return; estado.avatar={tipo:"emoji",valor:b.dataset.emoji}; aplicarAvatar(); fecharModais(); });
-$("#btnAvatar").onclick = ()=> abrirModal("modalAvatar");
 $("#btnRestart").onclick = ()=> location.reload();
 $("#btnMudo").onclick = ()=> { estado.mudo=!estado.mudo; $("#btnMudo").textContent=estado.mudo?"🔇":"🔊"; };
 
-function toast(m){ const t=document.createElement("div"); t.className="toast visivel"; t.textContent=m; t.style.cssText="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:white;padding:10px 20px;border-radius:20px;z-index:999;animation:popIn .3s"; document.body.appendChild(t); setTimeout(()=>t.remove(),2000); }
-
-/* Init */
-(function init(){
-  aplicarAvatar();
-  document.addEventListener("pointerdown", ()=>ac(), {once:true});
-})();
+document.addEventListener("pointerdown", ()=>ac(), {once:true});
