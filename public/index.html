@@ -26,8 +26,8 @@
       <label class="check"><input type="checkbox" id="chkLoop"> Repetir</label>
     </div>
     <p class="status-debate" id="statusDebate" role="status">Pronto. Aperte “Iniciar duelo”.</p>
-    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar áudio</a></p>
-    <p class="dica">Grave tudo de uma vez: leia a fala que aparece no palco e toque em “Próxima fala” quando terminar. “Parar” encerra antes do fim.</p>
+    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar áudio (WAV)</a></p>
+    <p class="dica">Grave tudo de uma vez: leia a fala que aparece no palco e toque em “Próxima fala” quando terminar (ou faça uma pausa de 1 segundo entre as falas, sem tocar). “Parar” encerra antes do fim.</p>
     <ul class="fontes">
       <li><a target="_blank" rel="noopener" href="https://www.bloomberglinea.com.br/brasil/apos-2-turno-pl-lidera-com-seis-governadores-pt-faz-quatro-todos-no-nordeste/">Bloomberg Línea — governadores eleitos em 2026</a></li>
       <li><a target="_blank" rel="noopener" href="https://www.cnnbrasil.com.br/eleicoes/bancada-partidos-camara/">CNN Brasil — bancadas na Câmara</a></li>
@@ -114,6 +114,8 @@ Acho que é o melhor que vocês fazem.</textarea>
       <label class="dica" for="rngBoca">Largura da boca</label>
       <input type="range" id="rngBoca" min="40" max="220" value="100">
       <button id="btnAvatarPadrao" class="btn">Voltar ao avatar fictício</button>
+      <label class="dica" for="inpVideo"><b>Lábios naturais:</b> gere um vídeo num serviço de IA com a sua foto e o áudio baixado aqui, e envie o resultado.</label>
+      <input type="file" id="inpVideo" accept="video/mp4,video/webm" disabled>
     </div>
 
   </aside>
