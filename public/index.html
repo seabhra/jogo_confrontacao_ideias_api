@@ -3,8 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" href="data:,">
-<title>Duelo da Realidade — Voz & Lip Sync</title>
+<title>Duelo da Realidade — Estúdio de Voz & Lip Sync</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,29 +11,28 @@
 <div class="bg-grain"></div>
 
 <header class="topo">
-  <span class="rotulo">TREINAMENTO DE VOZ</span>
+  <span class="rotulo">ESTÚDIO DE GRAVAÇÃO</span>
   <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1></div>
 </header>
 
 <main class="estudio">
+  <!-- ÁREA VISUAL DO DUELO -->
   <section class="tela">
-    <canvas id="palco" width="1280" height="720" aria-label="Animação do duelo"></canvas>
+    <canvas id="palco" width="1280" height="720"></canvas>
+    
     <div class="player">
-      <button id="btnGravar" class="btn">🎤 Gravar diálogo</button>
-      <button id="btnPlay" class="btn principal">▶ Iniciar duelo</button>
+      <button id="btnGravar" class="btn">🎤 Gravar Diálogo</button>
+      <button id="btnPlay" class="btn principal">▶ Iniciar Duelo</button>
       <button id="btnStop" class="btn" disabled>■ Parar</button>
       <label class="check"><input type="checkbox" id="chkLoop"> Repetir</label>
     </div>
-    <p class="status-debate" id="statusDebate" role="status">Pronto. Aperte “Iniciar duelo”.</p>
-    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar áudio (WAV)</a></p>
-    <p class="dica">Grave tudo de uma vez: leia a fala que aparece no palco e toque em “Próxima fala” quando terminar (ou faça uma pausa de 1 segundo entre as falas, sem tocar). “Parar” encerra antes do fim.</p>
-    <ul class="fontes">
-      <li><a target="_blank" rel="noopener" href="https://www.bloomberglinea.com.br/brasil/apos-2-turno-pl-lidera-com-seis-governadores-pt-faz-quatro-todos-no-nordeste/">Bloomberg Línea — governadores eleitos em 2026</a></li>
-      <li><a target="_blank" rel="noopener" href="https://www.cnnbrasil.com.br/eleicoes/bancada-partidos-camara/">CNN Brasil — bancadas na Câmara</a></li>
-      <li><a target="_blank" rel="noopener" href="https://www.cnnbrasil.com.br/eleicoes/divisao-bancada-senado/">CNN Brasil — bancadas no Senado</a></li>
-    </ul>
+    
+    <p class="status-debate" id="statusDebate">Pronto. Aperte "Iniciar duelo".</p>
+    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar Áudio (WAV)</a></p>
+    <p class="dica">Grave tudo de uma vez: leia a fala que aparece no palco e toque em "Próxima fala" quando terminar.</p>
   </section>
 
+  <!-- PAINEL DE CONTROLES -->
   <aside class="ajustes">
     <div class="bloco">
       <label class="rotulo" for="inpRoteiro">ROTEIRO DO DIÁLOGO</label>
@@ -47,82 +45,32 @@ Pessoa Convicta
 Pessoa Verificadora
 Quantos do PL?
 Pessoa Convicta
-Seis.
-Pessoa Verificadora
-Os governadores dos estados que mais têm eleitores, como São Paulo, Rio de Janeiro, Minas Gerais, são petistas?
-Pessoa Convicta
-Não, eles são bolsonaristas. O Tarcísio é o de São Paulo que foi eleito, não é do PL, mas mais bolsonarista que ele eu acho que não tem.
-Pessoa Verificadora
-Esses governadores fugiram ou você é impedido de exercer o mandato?
-Pessoa Convicta
-Não.
-Pessoa Verificadora
-O Flávio Bolsonaro tem a maioria de deputados na Câmara?
-Pessoa Convicta
-Tem.
-Pessoa Verificadora
-Também tem a maioria dos senadores?
-Pessoa Convicta
-Tem também.
-Pessoa Verificadora
-Tem algum senador ou deputado desses fugindo?
-Pessoa Convicta
-Não.
-Pessoa Verificadora
-O presidente do TSE e o vice-presidente são petistas?
-Pessoa Convicta
-Não, eles são bolsonaristas. Um é o terrivelmente evangélico e o Bolsonaro já falou que tem dois ministros no Supremo que são os ministros dele, que são eles dois, né?
-Pessoa Verificadora
-Uai, mas que ditadura e perseguição é essa?
-Pessoa Convicta
-Mas, é, tão perseguindo a família Bolsonaro.
-Pessoa Verificadora
-Ah, é tão perseguindo a família Bolsonaro. Teve irmão dele que foi eleito deputado?
-Pessoa Convicta
-Teve, teve...
-Pessoa Verificadora
-Carlos Bolsonaro, inclusive, subiu de cargo, ele foi eleito como senador, né?
-Pessoa Convicta
-Foi, é.
-Pessoa Verificadora
-O irmão do pai dele, do Jair Bolsonaro, tio dele, se elegeu como deputado também?
-Pessoa Convicta
-Sim, ele se elegeu, é.
-Pessoa Verificadora
-A Michelle Bolsonaro, mulher do Jair Bolsonaro, também se elegeu a senadora, se elegeu. E eles fugiram?
-Pessoa Convicta
-Não.
-Pessoa Verificadora
-Deixa eu só entender essa ditadura, essa perseguição: a maioria dos governadores que se elegeram são bolsonaristas, a maioria dos deputados, dos senadores, a maioria dos familiares mais próximos deles se elegeram, e todos vão exercer os mandatos e não estão fugindo, só que quem fugiu foi ele.
-Pessoa Convicta
-É, foi isso mesmo.
-Pessoa Verificadora
-Não me parece uma ditadura e uma perseguição, né? Às vezes é só a justiça querendo prender o político mais corrupto desse país.
-Pessoa Convicta
-É, mas não vai ficar assim não, nós patriotas vamos cantar hino para pneu e pedir ajuda para ET e vocês vão se dar mal. Tá?
-Pessoa Verificadora
-Acho que é o melhor que vocês fazem.</textarea>
+Seis.</textarea>
       <p class="dica">Escreva o nome de quem fala numa linha e a fala nas linhas seguintes.</p>
     </div>
 
     <div class="bloco">
       <span class="rotulo">SUA IMAGEM (USADA NOS DOIS FALANTES)</span>
       <label class="check"><input type="checkbox" id="chkConsent">
-        A imagem é minha, é fictícia ou tenho autorização de quem aparece nela.</label>
+        A imagem é minha, é fictícia ou tenho autorização.</label>
       <input type="file" id="inpImagem" accept="image/png,image/jpeg,image/webp" disabled>
-      <p class="dica">Depois do envio, <b>toque na boca</b> da imagem no palco. A imagem não sai do seu aparelho.</p>
+      <p class="dica">Depois do envio, <b>toque na boca</b> da imagem no palco esquerdo para calibrar.</p>
+      
       <label class="dica" for="rngBoca">Largura da boca</label>
       <input type="range" id="rngBoca" min="40" max="220" value="100">
       <button id="btnAvatarPadrao" class="btn">Voltar ao avatar fictício</button>
-      <label class="dica" for="inpVideo"><b>Lábios naturais:</b> gere um vídeo num serviço de IA com a sua foto e o áudio baixado aqui, e envie o resultado.</label>
-      <input type="file" id="inpVideo" accept="video/mp4,video/webm" disabled>
-    </div>
 
+      <!-- INTEGRAÇÃO COM IA DE VÍDEO EXTERNA -->
+      <div class="bloco-video-ia">
+        <label class="dica" for="inpVideo"><b>Lábios Naturais (IA):</b> Gere um vídeo num serviço externo (ex: D-ID, Hedra) usando o áudio baixado aqui e envie o resultado.</label>
+        <input type="file" id="inpVideo" accept="video/mp4,video/webm" disabled>
+      </div>
+    </div>
   </aside>
 </main>
 
 <footer class="rodape">
-  ⚠️ Animação sintética · Encenação: confira as fontes · Use HTTPS ou localhost
+  ⚠️ Animação sintética · Encenação · Use HTTPS ou localhost
 </footer>
 <script src="app.js"></script>
 </body>
