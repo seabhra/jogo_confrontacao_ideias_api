@@ -7,20 +7,18 @@
 [hidden] { display: none !important; }
 body { background: var(--fundo); color: var(--texto); font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
 
-/* Fundos e Header (Mantidos) */
 .bg-aurora { position: fixed; inset: -20%; z-index: -3; background: radial-gradient(40% 40% at 15% 20%, #3aa0ff2e, transparent 60%), radial-gradient(45% 45% at 85% 15%, #ff3b5c26, transparent 60%); filter: blur(20px); animation: aurora 22s infinite alternate; }
 @keyframes aurora { 0% { transform: translate(0,0); } 100% { transform: translate(3%,-3%) rotate(6deg); } }
 .bg-grain { position: fixed; inset: 0; z-index: -2; opacity: .05; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
 .topo { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem; border-bottom: 1px solid var(--borda); background: rgba(10, 15, 34, 0.8); backdrop-filter: blur(8px); }
 .rotulo { font-size: .7rem; letter-spacing: .14em; color: var(--suave); text-transform: uppercase; }
 .titulo h1 { font-size: 1.4rem; letter-spacing: .08em; font-weight: 900; }
 .titulo h1 span { color: var(--amarelo); }
-.mini { background: var(--surface); border: 1px solid var(--borda); color: var(--texto); padding: 0.4rem 0.8rem; border-radius: 8px; cursor: pointer; transition: 0.2s; }
-.mini:hover { border-color: var(--azul); }
 
-/* Arena e Avatares */
 .arena-dialogo { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 2rem; padding: 2rem; flex: 1; align-items: center; max-width: 1400px; margin: 0 auto; width: 100%; }
 .painel-lateral { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
 .avatar-wrapper { text-align: center; position: relative; }
 .avatar-circle { 
   width: 140px; height: 140px; border-radius: 50%; margin: 0 auto; 
@@ -31,11 +29,9 @@ body { background: var(--fundo); color: var(--texto); font-family: system-ui, sa
 .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
 .espelhado { transform: scaleX(-1); } 
 
-/* Glow de Fala */
 .falando-convicta { border-color: var(--vermelho) !important; box-shadow: 0 0 30px rgba(255, 59, 92, 0.6); }
 .falando-verificadora { border-color: var(--verde) !important; box-shadow: 0 0 30px rgba(34, 224, 138, 0.6); }
 
-/* Canvas de Boca (Lip Sync) */
 .mouth-overlay {
   position: absolute; bottom: 25%; left: 50%; transform: translateX(-50%);
   z-index: 3; pointer-events: none; opacity: 0.9; mix-blend-mode: screen;
@@ -45,10 +41,17 @@ body { background: var(--fundo); color: var(--texto); font-family: system-ui, sa
 .barra-conviccao { width: 100px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; margin: 15px auto 0; overflow: hidden; }
 .barra-conviccao .fill { height: 100%; background: linear-gradient(90deg, var(--verde), var(--amarelo), var(--vermelho)); width: 100%; transition: width 0.8s; }
 
-/* Centro e Gravação */
 .centro-controle { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
 .topico-atual { margin-bottom: 2rem; }
 .topico-atual h3 { font-size: 1.4rem; margin-top: 0.5rem; color: var(--texto); }
+
+/* Botões e Painéis */
+.btn-ativar {
+  background: var(--azul); color: white; border: none; padding: 1rem 2rem;
+  border-radius: 12px; font-size: 1rem; font-weight: bold; cursor: pointer;
+  margin-bottom: 1rem; transition: 0.3s; box-shadow: 0 0 20px rgba(58, 160, 255, 0.3);
+}
+.btn-ativar:hover { transform: scale(1.05); background: #5bb8ff; }
 
 .painel-gravacao { 
   background: rgba(255,255,255,0.03); border: 1px solid var(--borda); 
@@ -62,7 +65,6 @@ body { background: var(--fundo); color: var(--texto); font-family: system-ui, sa
 }
 .btn-gravar:active, .btn-gravar.gravando {
   transform: scale(0.96); box-shadow: 0 0 20px rgba(255, 59, 92, 0.6);
-  background: linear-gradient(135deg, #ff1f45, var(--vermelho));
 }
 .dica-gravacao { font-size: 0.75rem; color: var(--suave); margin-top: 0.8rem; }
 
