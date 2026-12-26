@@ -141,43 +141,12 @@ function tocarGravacao(buffer) {
   });
 }
 
-// A voz sintética não expõe o áudio, então a boca segue um ritmo silábico simulado.
-function falarTrecho(texto, chave) {
+// Fala ainda sem gravação: só a legenda, em silêncio e com a boca parada. Não há voz sintética.
+function mostrarSemVoz(texto) {
   return new Promise(resolve => {
-    let fim = false, id, vigia;
-    const u = 'speechSynthesis' in window ? new SpeechSynthesisUtterance(texto) : null;
-    const animar = t => {
-      estado.abertura = Math.abs(Math.sin(t / 85)) * (0.45 + 0.55 * Math.abs(Math.sin(t / 310)));
-      id = requestAnimationFrame(animar);
-    };
-    const terminar = () => {
-      if (fim) return;
-      fim = true; cancelAnimationFrame(id); clearTimeout(vigia); estado.abertura = 0; resolve();
-    };
-    pararFalaAtual = () => { if (u) speechSynthesis.cancel(); terminar(); };
-    id = requestAnimationFrame(animar);
-    if (!u) { vigia = setTimeout(terminar, 60 * texto.length + 600); return; } // só legenda
-    u.lang = 'pt-BR';
-    u.pitch = chave === 'convicta' ? 0.8 : 1.15;
-    const vozes = speechSynthesis.getVoices().filter(v => /pt[-_]BR/i.test(v.lang))
-      .sort((a, b) => /natural|neural|online|google/i.test(b.name) - /natural|neural|online|google/i.test(a.name));
-    const voz = vozes[chave === 'verificadora' && vozes.length > 1 ? 1 : 0];
-    if (voz) u.voice = voz;
-    u.onend = terminar;
-    // sem voz disponível, mantém a legenda pelo tempo de leitura
-    u.onerror = () => { if (!fim) { clearTimeout(vigia); vigia = setTimeout(terminar, 60 * texto.length + 600); } };
-    window._fala = u; // evita que o navegador descarte o objeto antes do onend
-    vigia = setTimeout(terminar, 110 * texto.length + 4000); // se o onend não vier
-    speechSynthesis.speak(u);
+    const t = setTimeout(resolve, 60 * texto.length + 900);
+    pararFalaAtual = () => { clearTimeout(t); resolve(); };
   });
-}
-
-async function falarSintetico(texto, chave) {
-  const turno = estado.turno;
-  for (const trecho of texto.match(/[^.!?:]+[.!?:]*/g) || [texto]) {
-    if (turno !== estado.turno) return;
-    await falarTrecho(trecho.trim(), chave);
-  }
 }
 
 // ---------- Roteiro ----------
@@ -215,9 +184,9 @@ async function iniciarDuelo() {
     if (!roteiro.length) return pararDuelo('Roteiro vazio. Comece com “Pessoa Convicta”.');
     for (const fala of roteiro) {
       estado.quem = fala.quem; estado.legenda = fala.texto; estado.inicioFala = performance.now();
-      statusEl.textContent = `${avatares[fala.quem].nome} está falando…`;
+      statusEl.textContent = estado.audios.has(fala.chave) ? `${avatares[fala.quem].nome} está falando…` : `${avatares[fala.quem].nome}: falta gravar esta fala (só legenda).`;
       const audio = estado.audios.get(fala.chave)?.buffer;
-      await (audio ? tocarGravacao(audio) : falarSintetico(fala.texto, fala.quem));
+      await (audio ? tocarGravacao(audio) : mostrarSemVoz(fala.texto));
       if (!vivo()) return;
       await espera(500);
       if (!vivo()) return;
@@ -286,17 +255,7 @@ function listarGravadores() {
     const salvo = estado.audios.get(fala.chave);
     btn.textContent = salvo ? '🎤 Regravar' : '🎤 Gravar';
     btn.addEventListener('click', () => gravar(fala, btn));
-    const enviar = document.createElement('label'); enviar.className = 'dica';
-    enviar.textContent = 'ou envie um áudio: ';
-    const arq = document.createElement('input'); arq.type = 'file'; arq.accept = 'audio/*';
-    arq.addEventListener('change', async () => {
-      if (!arq.files[0]) return;
-      pararDuelo('Lendo o áudio…');
-      try { await salvarAudio(fala.chave, arq.files[0]); listarGravadores(); statusEl.textContent = '✅ Áudio pronto.'; }
-      catch (e) { console.error(e); statusEl.textContent = 'Não consegui ler esse áudio. Tente MP3, M4A ou WAV.'; }
-    });
-    enviar.append(arq);
-    box.append(rotulo, btn, enviar);
+    box.append(rotulo, btn);
     if (salvo) {
       const player = document.createElement('audio'); player.controls = true; player.src = salvo.url;
       const link = document.createElement('a'); link.className = 'baixar'; link.textContent = 'Baixar';
@@ -306,7 +265,7 @@ function listarGravadores() {
     div.append(box);
   });
   div.scrollTop = rolagem;
-  $('#contagem').textContent = `${falas.filter(f => estado.audios.has(f.chave)).length} de ${falas.length} falas com voz humana`;
+  $('#contagem').textContent = `${falas.filter(f => estado.audios.has(f.chave)).length} de ${falas.length} falas gravadas com a sua voz`;
 }
 
 function microfoneBloqueadoPeloSite() {
@@ -320,7 +279,7 @@ async function gravar(fala, btn) {
   estado.gravando = true;
   pararDuelo('Preparando o microfone…');
   try {
-    if (microfoneBloqueadoPeloSite()) throw new Error('🚫 O próprio site bloqueia o microfone (Permissions-Policy ou iframe). Ajuste o vercel.json ou envie o áudio em arquivo.');
+    if (microfoneBloqueadoPeloSite()) throw new Error('🚫 O próprio site bloqueia o microfone (Permissions-Policy ou iframe). Ajuste o vercel.json.');
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Gravação indisponível. Use HTTPS ou localhost num navegador atual.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const rec = new MediaRecorder(stream), pedacos = [];
@@ -345,7 +304,7 @@ async function gravar(fala, btn) {
   } catch (e) {
     estado.gravando = false;
     statusEl.textContent = e.name === 'NotAllowedError'
-      ? '🚫 Microfone negado. Clique no cadeado ao lado do endereço, permita o microfone e recarregue. Ou envie o áudio em arquivo.'
+      ? '🚫 Microfone negado. Clique no cadeado ao lado do endereço, permita o microfone e recarregue.'
       : e.message;
   }
 }
@@ -407,6 +366,4 @@ $('#btnAvatarPadrao').addEventListener('click', usarAvatarPadrao);
 $('#inpRoteiro').addEventListener('change', () => { if (!estado.gravando) restaurarAudios(); });
 listarGravadores();
 restaurarAudios();
-window.speechSynthesis?.getVoices();
-window.addEventListener('pagehide', () => window.speechSynthesis?.cancel());
 requestAnimationFrame(quadro);
