@@ -390,15 +390,19 @@ function animarBarras() {
   if (gravandoAgora) requestAnimationFrame(animarBarras);
 }
 
+let semTranscricao = false; // o serviço de transcrição do navegador pode estar fora de alcance
 function transcrever() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
+  if (!SR || semTranscricao) return null;
   const sr = new SR(); sr.lang = 'pt-BR'; sr.continuous = true; sr.interimResults = true;
   sr.onresult = e => {
     $('#textoTranscrito').textContent = Array.from(e.results, r => r[0].transcript).join(' ');
     $('#transcricaoBox').hidden = false;
   };
-  sr.onerror = e => console.warn('Transcrição:', e.error);
+  sr.onerror = e => {
+    // é só um extra na tela: a gravação e a calibração não dependem dela
+    if (['network', 'service-not-allowed', 'not-allowed'].includes(e.error)) semTranscricao = true;
+  };
   try { sr.start(); } catch (e) { console.warn(e); }
   return sr;
 }
