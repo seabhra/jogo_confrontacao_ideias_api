@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Duelo da Realidade — Espelho Real · Ao Vivo</title>
+<title>Duelo da Realidade — Espelho Real</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,45 +11,37 @@
 <div class="bg-grain"></div>
 <canvas id="fx"></canvas>
 
-<!-- HEADER -->
 <header class="topo">
-  <div class="rodada-box"><span class="rotulo">CONFIGURAÇÃO DO DUELO</span></div>
-  <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1><p>A verdade não precisa gritar. Precisa de evidências.</p></div>
+  <div class="rodada-box"><span class="rotulo" id="statusTopo">CONFIGURAÇÃO</span></div>
+  <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1></div>
   <div class="controles">
     <button id="btnMudo" class="mini">🔊</button>
     <button id="btnRestart" class="mini">↺</button>
   </div>
 </header>
 
-<!-- TELA INICIAL: SELEÇÃO DE TEMAS E AVATAR -->
+<!-- TELA 1: CONFIGURAÇÃO -->
 <div id="telaSelecao" class="tela-inicial">
-  
-  <!-- Seção de Temas -->
   <div class="secao-config">
-    <h2>1. Escolha o tema do duelo</h2>
+    <h2>1. Escolha o tema</h2>
     <div class="grid-temas" id="gridTemas"></div>
     <div class="input-tema-custom">
       <input type="text" id="inputTemaCustom" placeholder="Ou digite seu próprio tema..." maxlength="100">
-      <button id="btnIniciarCustom" class="acao verde">Usar este tema</button>
     </div>
   </div>
 
-  <!-- NOVA: Seção de Upload de Avatar -->
   <div class="secao-config upload-section">
     <h2>2. Seu avatar (Espelho)</h2>
-    <p class="dica">Os dois lados usarão esta mesma imagem. Você é o espelho.</p>
-    
+    <p class="dica">Os dois lados usarão esta mesma imagem.</p>
     <div class="upload-container">
       <label class="upload-box" for="inputAvatarFile">
         <img id="previewAvatar" src="https://via.placeholder.com/150/161d38/eef1ff?text=AVATAR" alt="Prévia">
         <div class="upload-overlay">
-          <span>📷 Clique para enviar foto</span>
-          <small>JPG ou PNG (max 2MB)</small>
+          <span>📷 Enviar Foto</span>
         </div>
       </label>
       <input type="file" id="inputAvatarFile" accept="image/*" hidden>
     </div>
-    
     <div class="presets-rapidos">
       <span>Ou use um preset:</span>
       <div id="presetsRapidos"></div>
@@ -59,22 +51,26 @@
   <button id="btnComecarJogo" class="acao azul btn-grande" disabled>Iniciar Duelo ➜</button>
 </div>
 
-<!-- ARENA DE DIÁLOGO -->
+<!-- TELA 2: ARENA DE DIÁLOGO -->
 <main class="arena-dialogo" id="arenaDialogo" hidden>
+  
+  <!-- LADO ESQUERDO: CONVICTA -->
   <section class="painel-lateral esquerda">
     <div class="avatar-wrapper">
-      <img src="" class="avatar-img espelhado" id="imgConvicta" alt="Pessoa Convicta">
+      <div class="avatar-circle espelhado" id="wrapConvicta"></div>
       <span class="tag-nome">Pessoa Convicta</span>
       <div class="barra-conviccao"><div class="fill" id="barraConvFill"></div></div>
     </div>
     <div class="historico-chat" id="chatConvicta"></div>
   </section>
 
+  <!-- CENTRO: CONTROLES -->
   <section class="centro-controle">
     <div class="topico-atual">
       <span class="rotulo">TEMA EM DEBATE</span>
       <h3 id="tituloTopico">...</h3>
     </div>
+    
     <div class="acoes-jogador" id="acoesJogador">
       <p>Sua vez de responder:</p>
       <div class="opcoes-resposta" id="opcoesResposta"></div>
@@ -83,13 +79,15 @@
     </div>
   </section>
 
+  <!-- LADO DIREITO: VERIFICADORA -->
   <section class="painel-lateral direita">
     <div class="avatar-wrapper">
-      <img src="" class="avatar-img" id="imgVerificadora" alt="Pessoa Verificadora">
+      <div class="avatar-circle" id="wrapVerificadora"></div>
       <span class="tag-nome">Pessoa Verificadora</span>
     </div>
     <div class="historico-chat" id="chatVerificadora"></div>
   </section>
+
 </main>
 
 <footer class="rodape">
