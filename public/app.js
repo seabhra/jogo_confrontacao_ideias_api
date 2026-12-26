@@ -87,7 +87,10 @@ function quadro(t) {
   const piscar = estado.rodando ? Math.sin(t / 400) * 3 : 0; // leve balanço de quem fala
   for (const [chave, x] of [['convicta', 100], ['verificadora', 760]]) {
     const ativo = estado.quem === chave;
-    desenharAvatar(avatares.convicta, x, 50 + (ativo ? piscar : 0), 420, ativo ? estado.abertura : 0, ativo, COR[chave], chave === 'verificadora');
+    // com vídeo pronto, os lábios vêm dele: quem fala mostra o vídeo, o outro fica parado
+    const av = video ? { img: ativo && !video.el.paused ? video.quadro : video.parado, boca: avatares.convicta.boca } : avatares.convicta;
+    if (video && ativo && !video.el.paused) recortar(video.el, video.quadro);
+    desenharAvatar(av, x, 50 + (ativo ? piscar : 0), 420, ativo && !video ? estado.abertura : 0, ativo, COR[chave], chave === 'verificadora');
     ctx.fillStyle = COR[chave]; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
     ctx.fillText(avatares[chave].nome, x + 210, 510);
   }
@@ -110,6 +113,67 @@ function quadro(t) {
     } else linhas.slice(pag * 3, pag * 3 + 3).forEach((l, i) => ctx.fillText(l, 640, 598 + i * 38));
   }
   requestAnimationFrame(quadro);
+}
+
+// ---------- Vídeo com lábios naturais (gerado fora, a partir do seu áudio) ----------
+let video = null; // { el, quadro, parado }
+let videoGuardado = null; // salvo de antes; só volta depois da autorização
+
+function recortar(el, destino) {
+  const lado = Math.min(el.videoWidth, el.videoHeight);
+  destino.getContext('2d').drawImage(el, (el.videoWidth - lado) / 2, (el.videoHeight - lado) / 2, lado, lado, 0, 0, 600, 600);
+}
+
+function removerVideo() {
+  if (!video) return;
+  video.el.pause(); URL.revokeObjectURL(video.el.src); video = null;
+  $('#inpVideo').value = '';
+}
+
+async function usarVideo(blob) {
+  const el = document.createElement('video');
+  el.playsInline = true; el.preload = 'auto'; el.src = URL.createObjectURL(blob);
+  await new Promise((ok, erro) => { el.onloadeddata = ok; el.onerror = () => erro(new Error('Não consegui abrir esse vídeo. Use MP4 ou WebM.')); });
+  const tela = () => { const c = document.createElement('canvas'); c.width = c.height = 600; return c; };
+  const parado = tela(); recortar(el, parado);
+  removerVideo();
+  video = { el, quadro: tela(), parado };
+}
+
+function tocarVideo({ marcas }, falas) {
+  return new Promise((resolve, reject) => {
+    const el = video.el;
+    let id, atual = -1;
+    const acompanhar = () => {
+      let i = 0;
+      while (i + 1 < marcas.length && el.currentTime >= marcas[i + 1]) i++;
+      if (i !== atual) {
+        atual = i; mostrarFala(falas[i]);
+        statusEl.textContent = `${avatares[falas[i].quem].nome} está falando…`;
+      }
+      id = requestAnimationFrame(acompanhar);
+    };
+    const terminar = () => { cancelAnimationFrame(id); el.onended = null; resolve(); };
+    el.onended = terminar;
+    pararFalaAtual = () => { el.pause(); terminar(); };
+    el.currentTime = 0;
+    el.play().then(acompanhar, reject);
+  });
+}
+
+// WAV mono 24 kHz: formato aceito pelos serviços de sincronia labial.
+async function paraWav(buffer) {
+  const taxa = 24000, off = new OfflineAudioContext(1, Math.ceil(buffer.duration * taxa), taxa);
+  const src = off.createBufferSource(); src.buffer = buffer; src.connect(off.destination); src.start();
+  const x = (await off.startRendering()).getChannelData(0);
+  const v = new DataView(new ArrayBuffer(44 + x.length * 2));
+  const txt = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); txt(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, taxa, true); v.setUint32(28, taxa * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  txt(36, 'data'); v.setUint32(40, x.length * 2, true);
+  x.forEach((s, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  return new Blob([v], { type: 'audio/wav' });
 }
 
 // ---------- Fala ----------
@@ -196,7 +260,8 @@ async function iniciarDuelo() {
     if (!roteiro.length) return pararDuelo('Roteiro vazio. Comece com “Pessoa Convicta”.');
     const g = gravacaoValida(roteiro);
     if (g) {
-      await tocarGravacao(g, roteiro);
+      try { await (video ? tocarVideo(g, roteiro) : tocarGravacao(g, roteiro)); }
+      catch (e) { console.error(e); return pararDuelo('O navegador não deixou tocar o vídeo. Aperte “Iniciar duelo” de novo.'); }
       if (!vivo()) return;
       await espera(500);
       if (!vivo()) return;
@@ -246,17 +311,43 @@ function banco(modo, fn) {
 async function usarGravacao(dados) {
   const buffer = await contextoAudio().decodeAudioData(await dados.blob.arrayBuffer());
   if (estado.gravacao) URL.revokeObjectURL(estado.gravacao.url);
-  estado.gravacao = { ...dados, buffer, url: URL.createObjectURL(dados.blob) };
+  // Gravou sem tocar em "Próxima fala": troca de falante a cada pausa.
+  const automatico = dados.marcas.length < 2;
+  const marcas = automatico ? marcasPorPausas(buffer, JSON.parse(dados.roteiro).length) : dados.marcas;
+  estado.gravacao = { ...dados, marcas, automatico, buffer, url: URL.createObjectURL(dados.blob) };
+}
+
+// Início de cada fala = fim de um silêncio de pelo menos 0,6 s.
+function marcasPorPausas(buffer, maximo) {
+  const x = buffer.getChannelData(0), passo = Math.round(buffer.sampleRate * 0.05), volumes = [];
+  for (let i = 0; i < x.length; i += passo) {
+    let soma = 0;
+    const fim = Math.min(x.length, i + passo);
+    for (let j = i; j < fim; j++) soma += x[j] * x[j];
+    volumes.push(Math.sqrt(soma / (fim - i)));
+  }
+  const alto = [...volumes].sort((a, b) => a - b)[Math.floor(volumes.length * 0.95)] || 0;
+  const limiar = Math.max(0.008, alto * 0.12);
+  const pausas = [];
+  let silencio = 0, falou = false;
+  volumes.forEach((v, i) => {
+    if (v < limiar) { silencio++; return; }
+    if (falou && silencio >= 12) pausas.push({ inicio: Math.max(0, i * 0.05 - 0.1), duracao: silencio });
+    falou = true; silencio = 0;
+  });
+  // se houver pausas demais, ficam as mais longas
+  const escolhidas = pausas.sort((a, b) => b.duracao - a.duracao).slice(0, maximo - 1);
+  return [0, ...escolhidas.map(p => p.inicio).sort((a, b) => a - b)];
 }
 
 function atualizarPainel() {
   const falas = lerRoteiro(), g = gravacaoValida(falas), link = $('#baixar');
   btnGravar.textContent = g ? '🎤 Regravar diálogo' : '🎤 Gravar diálogo';
   $('#contagem').textContent = g
-    ? `${g.marcas.length} de ${falas.length} falas gravadas com a sua voz`
+    ? `${g.marcas.length} de ${falas.length} falas gravadas com a sua voz${g.automatico ? ' (separadas pelas pausas)' : ''}`
     : estado.gravacao ? 'O roteiro mudou: grave o diálogo de novo.' : 'Nenhuma gravação ainda.';
   link.hidden = !g;
-  if (g) { link.href = g.url; link.download = `duelo.${g.blob.type.includes('mp4') ? 'm4a' : 'webm'}`; }
+
 }
 
 function microfoneBloqueadoPeloSite() {
@@ -297,6 +388,8 @@ async function gravar() {
       try {
         const dados = { blob: new Blob(pedacos, { type: rec.mimeType }), marcas, roteiro: assinatura(falas) };
         await usarGravacao(dados);
+        removerVideo();
+        try { await banco('readwrite', st => st.delete('video')); } catch (e) { console.warn(e); }
         try { await banco('readwrite', st => st.put(dados, 'duelo')); } catch (e) { console.warn('Áudio não foi salvo:', e); }
       } catch (e) {
         console.error(e); msg = 'Não consegui ler o áudio gravado. Tente de novo.';
@@ -325,8 +418,9 @@ async function gravar() {
 
 // ---------- Imagem ----------
 $('#chkConsent').addEventListener('change', e => {
-  $('#inpImagem').disabled = !e.target.checked;
-  if (!e.target.checked) usarAvatarPadrao();
+  $('#inpImagem').disabled = $('#inpVideo').disabled = !e.target.checked;
+  if (!e.target.checked) { usarAvatarPadrao(); removerVideo(); }
+  else if (videoGuardado) { usarVideo(videoGuardado).catch(console.warn); videoGuardado = null; }
 });
 
 $('#inpImagem').addEventListener('change', async e => {
@@ -375,12 +469,39 @@ function usarAvatarPadrao() {
 
 // ---------- Início ----------
 $('#btnPlay').addEventListener('click', iniciarDuelo);
+$('#baixar').addEventListener('click', async e => {
+  e.preventDefault();
+  const g = gravacaoValida(lerRoteiro());
+  if (!g) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await paraWav(g.buffer)); a.download = 'duelo.wav'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+$('#inpVideo').addEventListener('change', async e => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  const g = gravacaoValida(lerRoteiro());
+  if (!g) { e.target.value = ''; statusEl.textContent = 'Grave o diálogo antes de enviar o vídeo.'; return; }
+  pararDuelo('Abrindo o vídeo…');
+  try {
+    await usarVideo(arq);
+    const difere = Math.abs(video.el.duration - g.buffer.duration) > 2;
+    statusEl.textContent = difere ? '⚠️ A duração do vídeo não bate com a sua gravação. Gere o vídeo com o áudio baixado aqui.' : '✅ Vídeo pronto. Aperte “Iniciar duelo”.';
+    try { await banco('readwrite', st => st.put(arq, 'video')); } catch (err) { console.warn(err); }
+  } catch (err) { statusEl.textContent = err.message; }
+});
 $('#btnStop').addEventListener('click', () => encerrar ? encerrar() : pararDuelo());
 $('#btnAvatarPadrao').addEventListener('click', usarAvatarPadrao);
 btnGravar.addEventListener('click', gravar);
 $('#inpRoteiro').addEventListener('change', atualizarPainel);
 atualizarPainel();
 banco('readonly', st => st.get('duelo'))
-  .then(d => d && usarGravacao(d).then(atualizarPainel))
+  .then(async d => {
+    if (!d) return;
+    await usarGravacao(d); atualizarPainel();
+    const v = await banco('readonly', st => st.get('video'));
+    if (v && $('#chkConsent').checked) await usarVideo(v);
+    else if (v) videoGuardado = v;
+  })
   .catch(e => console.warn(e));
 requestAnimationFrame(quadro);
