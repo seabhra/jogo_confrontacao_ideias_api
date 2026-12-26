@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Duelo da Realidade — Treinamento de Voz</title>
+<link rel="icon" href="data:,">
+<title>Duelo da Realidade — Voz & Lip Sync</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,67 +12,132 @@
 <div class="bg-grain"></div>
 
 <header class="topo">
-  <div class="rodada-box"><span class="rotulo">CALIBRAÇÃO DE VOZ</span></div>
+  <span class="rotulo">TREINAMENTO DE VOZ</span>
   <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1></div>
 </header>
 
-<main class="arena-dialogo">
-  
-  <!-- LADO ESQUERDO: CONVICTA (Visualização) -->
-  <section class="painel-lateral esquerda">
-    <div class="avatar-wrapper">
-      <div class="avatar-circle espelhado" id="wrapConvicta">
-        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Convicta">
-        <canvas id="mouthConvicta" class="mouth-overlay" width="60" height="30"></canvas>
-      </div>
-      <span class="tag-nome">Pessoa Convicta</span>
-    </div>
-  </section>
-
-  <!-- CENTRO: CONTROLES E TRANSCRIÇÃO -->
-  <section class="centro-controle">
+<main class="estudio">
+  <section class="tela">
+    <canvas id="palco" width="1280" height="720" aria-label="Animação do duelo"></canvas>
     <div class="topico-atual">
-      <span class="rotulo">FRASE DE TREINAMENTO</span>
-      <h3 id="fraseTreino">"As urnas não elegeram bolsonaristas!"</h3>
+      <span class="rotulo" id="quemFala">FRASE DE TREINAMENTO</span>
+      <h3 id="fraseTreino"></h3>
     </div>
-
-    <!-- Painel de Gravação -->
     <div class="painel-gravacao" id="painelGravacao">
       <button id="btnGravar" class="btn-gravar">🎤 Segure para Falar</button>
-      <p class="dica-gravacao">Leia a frase acima em voz alta para calibrar a IA.</p>
-      
-      <!-- Transcrição em Tempo Real -->
+      <p class="dica-gravacao">Segure, leia a frase acima e solte. Sua voz vale para os dois falantes.</p>
+      <button id="btnRefazer" class="btn-link" hidden>↩ Refazer a fala anterior</button>
       <div class="transcricao-box" id="transcricaoBox" hidden>
         <span class="label-trans">Sua voz detectada:</span>
         <p id="textoTranscrito">...</p>
       </div>
     </div>
-
-    <div class="status-debate" id="statusDebate">Aguardando sua voz...</div>
-    
-    <!-- Visualizador de Áudio -->
     <div class="audio-viz" id="audioViz">
       <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
     </div>
-  </section>
-
-  <!-- LADO DIREITO: VERIFICADORA (Visualização) -->
-  <section class="painel-lateral direita">
-    <div class="avatar-wrapper">
-      <div class="avatar-circle" id="wrapVerificadora">
-        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Verificadora">
-        <canvas id="mouthVerificadora" class="mouth-overlay" width="60" height="30"></canvas>
-      </div>
-      <span class="tag-nome">Pessoa Verificadora</span>
+    <div class="player">
+      <button id="btnPlay" class="btn principal">▶ Iniciar duelo</button>
+      <button id="btnStop" class="btn" disabled>■ Parar</button>
+      <label class="check"><input type="checkbox" id="chkLoop"> Repetir</label>
     </div>
+    <p class="status-debate" id="statusDebate" role="status">Pronto. Aperte “Iniciar duelo”.</p>
+    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar áudio (WAV)</a></p>
+    <ul class="fontes">
+      <li><a target="_blank" rel="noopener" href="https://www.bloomberglinea.com.br/brasil/apos-2-turno-pl-lidera-com-seis-governadores-pt-faz-quatro-todos-no-nordeste/">Bloomberg Línea — governadores eleitos em 2026</a></li>
+      <li><a target="_blank" rel="noopener" href="https://www.cnnbrasil.com.br/eleicoes/bancada-partidos-camara/">CNN Brasil — bancadas na Câmara</a></li>
+      <li><a target="_blank" rel="noopener" href="https://www.cnnbrasil.com.br/eleicoes/divisao-bancada-senado/">CNN Brasil — bancadas no Senado</a></li>
+    </ul>
   </section>
 
+  <aside class="ajustes">
+    <div class="bloco">
+      <label class="rotulo" for="inpRoteiro">ROTEIRO DO DIÁLOGO</label>
+      <textarea id="inpRoteiro" rows="10">Pessoa Convicta
+Flávio Bolsonaro fugiu do Brasil porque a gente vive numa ditadura de esquerda e numa perseguição.
+Pessoa Verificadora
+Dos 26 estados e o Distrito Federal, quantos governadores bolsonaristas foram eleitos nessa eleição?
+Pessoa Convicta
+17, é, mais da metade dos governadores do Brasil apoiaram o Flávio.
+Pessoa Verificadora
+Quantos do PL?
+Pessoa Convicta
+Seis.
+Pessoa Verificadora
+Os governadores dos estados que mais têm eleitores, como São Paulo, Rio de Janeiro, Minas Gerais, são petistas?
+Pessoa Convicta
+Não, eles são bolsonaristas. O Tarcísio é o de São Paulo que foi eleito, não é do PL, mas mais bolsonarista que ele eu acho que não tem.
+Pessoa Verificadora
+Esses governadores fugiram ou você é impedido de exercer o mandato?
+Pessoa Convicta
+Não.
+Pessoa Verificadora
+O Flávio Bolsonaro tem a maioria de deputados na Câmara?
+Pessoa Convicta
+Tem.
+Pessoa Verificadora
+Também tem a maioria dos senadores?
+Pessoa Convicta
+Tem também.
+Pessoa Verificadora
+Tem algum senador ou deputado desses fugindo?
+Pessoa Convicta
+Não.
+Pessoa Verificadora
+O presidente do TSE e o vice-presidente são petistas?
+Pessoa Convicta
+Não, eles são bolsonaristas. Um é o terrivelmente evangélico e o Bolsonaro já falou que tem dois ministros no Supremo que são os ministros dele, que são eles dois, né?
+Pessoa Verificadora
+Uai, mas que ditadura e perseguição é essa?
+Pessoa Convicta
+Mas, é, tão perseguindo a família Bolsonaro.
+Pessoa Verificadora
+Ah, é tão perseguindo a família Bolsonaro. Teve irmão dele que foi eleito deputado?
+Pessoa Convicta
+Teve, teve...
+Pessoa Verificadora
+Carlos Bolsonaro, inclusive, subiu de cargo, ele foi eleito como senador, né?
+Pessoa Convicta
+Foi, é.
+Pessoa Verificadora
+O irmão do pai dele, do Jair Bolsonaro, tio dele, se elegeu como deputado também?
+Pessoa Convicta
+Sim, ele se elegeu, é.
+Pessoa Verificadora
+A Michelle Bolsonaro, mulher do Jair Bolsonaro, também se elegeu a senadora, se elegeu. E eles fugiram?
+Pessoa Convicta
+Não.
+Pessoa Verificadora
+Deixa eu só entender essa ditadura, essa perseguição: a maioria dos governadores que se elegeram são bolsonaristas, a maioria dos deputados, dos senadores, a maioria dos familiares mais próximos deles se elegeram, e todos vão exercer os mandatos e não estão fugindo, só que quem fugiu foi ele.
+Pessoa Convicta
+É, foi isso mesmo.
+Pessoa Verificadora
+Não me parece uma ditadura e uma perseguição, né? Às vezes é só a justiça querendo prender o político mais corrupto desse país.
+Pessoa Convicta
+É, mas não vai ficar assim não, nós patriotas vamos cantar hino para pneu e pedir ajuda para ET e vocês vão se dar mal. Tá?
+Pessoa Verificadora
+Acho que é o melhor que vocês fazem.</textarea>
+      <p class="dica">Escreva o nome de quem fala numa linha e a fala nas linhas seguintes.</p>
+    </div>
+
+    <div class="bloco">
+      <span class="rotulo">SUA IMAGEM (USADA NOS DOIS FALANTES)</span>
+      <label class="check"><input type="checkbox" id="chkConsent">
+        A imagem é minha, é fictícia ou tenho autorização de quem aparece nela.</label>
+      <input type="file" id="inpImagem" accept="image/png,image/jpeg,image/webp" disabled>
+      <p class="dica">Depois do envio, <b>toque na boca</b> da imagem no palco. A imagem não sai do seu aparelho.</p>
+      <label class="dica" for="rngBoca">Largura da boca</label>
+      <input type="range" id="rngBoca" min="40" max="220" value="100">
+      <button id="btnAvatarPadrao" class="btn">Voltar ao avatar fictício</button>
+      <label class="dica" for="inpVideo"><b>Lábios naturais:</b> gere um vídeo num serviço de IA com a sua foto e o áudio baixado aqui, e envie o resultado.</label>
+      <input type="file" id="inpVideo" accept="video/mp4,video/webm" disabled>
+    </div>
+
+  </aside>
 </main>
 
 <footer class="rodape">
-  🎧 Microfone necessário · Vozes sintetizadas em tempo real
+  ⚠️ Animação sintética · Encenação: confira as fontes · Use HTTPS ou localhost
 </footer>
-
 <script src="app.js"></script>
 </body>
 </html>
