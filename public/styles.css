@@ -78,3 +78,4 @@ small { color: var(--suave); }
 .btn-gravar { touch-action: none; }
 .btn-gravar:disabled { opacity: .6; cursor: default; }
 .btn-link { background: none; border: 0; color: var(--azul); cursor: pointer; margin-top: .6rem; font: inherit; font-size: .8rem; }
+.texto-calibracao { max-width: 640px; margin: .75rem auto 0; font-size: .9rem; line-height: 1.6; color: var(--suave); text-align: center; }
