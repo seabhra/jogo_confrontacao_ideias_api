@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Duelo da Realidade — Estúdio de Voz & Lip Sync</title>
+<title>Duelo da Realidade — Treinamento de Voz</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,68 +11,67 @@
 <div class="bg-grain"></div>
 
 <header class="topo">
-  <span class="rotulo">ESTÚDIO DE GRAVAÇÃO</span>
+  <div class="rodada-box"><span class="rotulo">CALIBRAÇÃO DE VOZ</span></div>
   <div class="titulo"><h1>DUELO DA <span>REALIDADE</span></h1></div>
 </header>
 
-<main class="estudio">
-  <!-- ÁREA VISUAL DO DUELO -->
-  <section class="tela">
-    <canvas id="palco" width="1280" height="720"></canvas>
-    
-    <div class="player">
-      <button id="btnGravar" class="btn">🎤 Gravar Diálogo</button>
-      <button id="btnPlay" class="btn principal">▶ Iniciar Duelo</button>
-      <button id="btnStop" class="btn" disabled>■ Parar</button>
-      <label class="check"><input type="checkbox" id="chkLoop"> Repetir</label>
+<main class="arena-dialogo">
+  
+  <!-- LADO ESQUERDO: CONVICTA (Visualização) -->
+  <section class="painel-lateral esquerda">
+    <div class="avatar-wrapper">
+      <div class="avatar-circle espelhado" id="wrapConvicta">
+        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Convicta">
+        <canvas id="mouthConvicta" class="mouth-overlay" width="60" height="30"></canvas>
+      </div>
+      <span class="tag-nome">Pessoa Convicta</span>
     </div>
-    
-    <p class="status-debate" id="statusDebate">Pronto. Aperte "Iniciar duelo".</p>
-    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar Áudio (WAV)</a></p>
-    <p class="dica">Grave tudo de uma vez: leia a fala que aparece no palco e toque em "Próxima fala" quando terminar.</p>
   </section>
 
-  <!-- PAINEL DE CONTROLES -->
-  <aside class="ajustes">
-    <div class="bloco">
-      <label class="rotulo" for="inpRoteiro">ROTEIRO DO DIÁLOGO</label>
-      <textarea id="inpRoteiro" rows="10">Pessoa Convicta
-Flávio Bolsonaro fugiu do Brasil porque a gente vive numa ditadura de esquerda e numa perseguição.
-Pessoa Verificadora
-Dos 26 estados e o Distrito Federal, quantos governadores bolsonaristas foram eleitos nessa eleição?
-Pessoa Convicta
-17, é, mais da metade dos governadores do Brasil apoiaram o Flávio.
-Pessoa Verificadora
-Quantos do PL?
-Pessoa Convicta
-Seis.</textarea>
-      <p class="dica">Escreva o nome de quem fala numa linha e a fala nas linhas seguintes.</p>
+  <!-- CENTRO: CONTROLES E TRANSCRIÇÃO -->
+  <section class="centro-controle">
+    <div class="topico-atual">
+      <span class="rotulo">FRASE DE TREINAMENTO</span>
+      <h3 id="fraseTreino">"As urnas não elegeram bolsonaristas!"</h3>
     </div>
 
-    <div class="bloco">
-      <span class="rotulo">SUA IMAGEM (USADA NOS DOIS FALANTES)</span>
-      <label class="check"><input type="checkbox" id="chkConsent">
-        A imagem é minha, é fictícia ou tenho autorização.</label>
-      <input type="file" id="inpImagem" accept="image/png,image/jpeg,image/webp" disabled>
-      <p class="dica">Depois do envio, <b>toque na boca</b> da imagem no palco esquerdo para calibrar.</p>
+    <!-- Painel de Gravação -->
+    <div class="painel-gravacao" id="painelGravacao">
+      <button id="btnGravar" class="btn-gravar">🎤 Segure para Falar</button>
+      <p class="dica-gravacao">Leia a frase acima em voz alta para calibrar a IA.</p>
       
-      <label class="dica" for="rngBoca">Largura da boca</label>
-      <input type="range" id="rngBoca" min="40" max="220" value="100">
-      <button id="btnAvatarPadrao" class="btn">Voltar ao avatar fictício</button>
-
-      <!-- INTEGRAÇÃO COM IA DE VÍDEO EXTERNA -->
-      <div class="bloco-video-ia">
-        <label class="dica" for="inpVideo"><b>Lábios Naturais (IA):</b> Gere um vídeo num serviço externo (ex: D-ID, Hedra) usando o áudio baixado aqui e envie o resultado.</label>
-        <input type="file" id="inpVideo" accept="video/mp4,video/webm" disabled>
+      <!-- Transcrição em Tempo Real -->
+      <div class="transcricao-box" id="transcricaoBox" hidden>
+        <span class="label-trans">Sua voz detectada:</span>
+        <p id="textoTranscrito">...</p>
       </div>
     </div>
-  </aside>
+
+    <div class="status-debate" id="statusDebate">Aguardando sua voz...</div>
+    
+    <!-- Visualizador de Áudio -->
+    <div class="audio-viz" id="audioViz">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+    </div>
+  </section>
+
+  <!-- LADO DIREITO: VERIFICADORA (Visualização) -->
+  <section class="painel-lateral direita">
+    <div class="avatar-wrapper">
+      <div class="avatar-circle" id="wrapVerificadora">
+        <img src="https://i.pravatar.cc/150?img=11" alt="Pessoa Verificadora">
+        <canvas id="mouthVerificadora" class="mouth-overlay" width="60" height="30"></canvas>
+      </div>
+      <span class="tag-nome">Pessoa Verificadora</span>
+    </div>
+  </section>
+
 </main>
 
 <footer class="rodape">
-  ⚠️ Animação sintética · Encenação · Use HTTPS ou localhost
+  🎧 Microfone necessário · Vozes sintetizadas em tempo real
 </footer>
+
 <script src="app.js"></script>
-  <script src="live.js"></script>
 </body>
 </html>
