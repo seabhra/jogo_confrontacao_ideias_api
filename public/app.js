@@ -38,16 +38,17 @@ function avatarFicticio(pele, cabelo, roupa) {
 const avatarPadrao = avatarFicticio('#d9a27d', '#2a1a14', '#7a2336');
 const avatares = {
   convicta: { ...avatarPadrao, boca: { ...avatarPadrao.boca }, nome: 'Pessoa Convicta' },
-  verificadora: { ...avatarFicticio('#a86f4f', '#10101a', '#13654a'), nome: 'Pessoa Verificadora' }
+  verificadora: { nome: 'Pessoa Verificadora' }
 };
 
 // Efeito "fantoche": o queixo desce e revela o interior da boca.
-function desenharAvatar(av, x, y, tam, aberto, ativo, cor) {
+function desenharAvatar(av, x, y, tam, aberto, ativo, cor, espelhar) {
   const { img, boca } = av;
   const e = tam / 600;
   ctx.save();
   ctx.translate(x, y);
   ctx.beginPath(); ctx.roundRect(0, 0, tam, tam, 28); ctx.clip();
+  if (espelhar) { ctx.translate(tam, 0); ctx.scale(-1, 1); }
   ctx.scale(e, e);
   ctx.drawImage(img, 0, 0, 600, 600);
   if (aberto > 0.04) {
@@ -86,7 +87,7 @@ function quadro(t) {
   const piscar = estado.rodando ? Math.sin(t / 400) * 3 : 0; // leve balanço de quem fala
   for (const [chave, x] of [['convicta', 100], ['verificadora', 760]]) {
     const ativo = estado.quem === chave;
-    desenharAvatar(avatares[chave], x, 50 + (ativo ? piscar : 0), 420, ativo ? estado.abertura : 0, ativo, COR[chave]);
+    desenharAvatar(avatares.convicta, x, 50 + (ativo ? piscar : 0), 420, ativo ? estado.abertura : 0, ativo, COR[chave], chave === 'verificadora');
     ctx.fillStyle = COR[chave]; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
     ctx.fillText(avatares[chave].nome, x + 210, 510);
   }
@@ -158,7 +159,9 @@ function falarTrecho(texto, chave) {
     if (!u) { vigia = setTimeout(terminar, 60 * texto.length + 600); return; } // só legenda
     u.lang = 'pt-BR';
     u.pitch = chave === 'convicta' ? 0.8 : 1.15;
-    const voz = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
+    const vozes = speechSynthesis.getVoices().filter(v => /pt[-_]BR/i.test(v.lang))
+      .sort((a, b) => /natural|neural|online|google/i.test(b.name) - /natural|neural|online|google/i.test(a.name));
+    const voz = vozes[chave === 'verificadora' && vozes.length > 1 ? 1 : 0];
     if (voz) u.voice = voz;
     u.onend = terminar;
     // sem voz disponível, mantém a legenda pelo tempo de leitura
@@ -234,17 +237,66 @@ function pararDuelo(msg = 'Parado.') {
 // ---------- Gravação ----------
 let pararGravacao = null;
 
+// Guarda os áudios neste navegador, para não se perderem ao recarregar.
+function banco(modo, fn) {
+  return new Promise((ok, erro) => {
+    const abrir = indexedDB.open('duelo', 1);
+    abrir.onupgradeneeded = () => abrir.result.createObjectStore('audios');
+    abrir.onerror = () => erro(abrir.error);
+    abrir.onsuccess = () => {
+      const db = abrir.result, tx = db.transaction('audios', modo), r = fn(tx.objectStore('audios'));
+      tx.oncomplete = () => { db.close(); ok(r.result); };
+      tx.onerror = () => { db.close(); erro(tx.error); };
+    };
+  });
+}
+
+async function usarAudio(chave, blob) {
+  const buffer = await contextoAudio().decodeAudioData(await blob.arrayBuffer());
+  const antigo = estado.audios.get(chave);
+  if (antigo) URL.revokeObjectURL(antigo.url);
+  const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('mpeg') ? 'mp3' : blob.type.includes('ogg') ? 'ogg' : blob.type.includes('wav') ? 'wav' : 'webm';
+  estado.audios.set(chave, { buffer, url: URL.createObjectURL(blob), ext });
+}
+
+async function salvarAudio(chave, blob) {
+  await usarAudio(chave, blob);
+  try { await banco('readwrite', st => st.put(blob, chave)); } catch (e) { console.warn('Áudio não foi salvo:', e); }
+}
+
+async function restaurarAudios() {
+  for (const { chave } of lerRoteiro()) {
+    try {
+      const blob = await banco('readonly', st => st.get(chave));
+      if (blob) await usarAudio(chave, blob);
+    } catch (e) { console.warn(e); }
+  }
+  listarGravadores();
+}
+
 function listarGravadores() {
-  const div = $('#gravadores');
+  const div = $('#gravadores'), rolagem = div.scrollTop;
   div.replaceChildren();
-  lerRoteiro().filter(f => f.quem === 'convicta').forEach((fala, i) => {
-    const box = document.createElement('div'); box.className = 'gravador';
-    const rotulo = document.createElement('small'); rotulo.textContent = `${i + 1}. ${fala.texto}`;
+  const falas = lerRoteiro();
+  falas.forEach((fala, i) => {
+    const box = document.createElement('div'); box.className = 'gravador ' + fala.quem;
+    const rotulo = document.createElement('small');
+    rotulo.textContent = `${i + 1}. ${avatares[fala.quem].nome}: ${fala.texto}`;
     const btn = document.createElement('button'); btn.className = 'btn gravar';
     const salvo = estado.audios.get(fala.chave);
     btn.textContent = salvo ? '🎤 Regravar' : '🎤 Gravar';
     btn.addEventListener('click', () => gravar(fala, btn));
-    box.append(rotulo, btn);
+    const enviar = document.createElement('label'); enviar.className = 'dica';
+    enviar.textContent = 'ou envie um áudio: ';
+    const arq = document.createElement('input'); arq.type = 'file'; arq.accept = 'audio/*';
+    arq.addEventListener('change', async () => {
+      if (!arq.files[0]) return;
+      pararDuelo('Lendo o áudio…');
+      try { await salvarAudio(fala.chave, arq.files[0]); listarGravadores(); statusEl.textContent = '✅ Áudio pronto.'; }
+      catch (e) { console.error(e); statusEl.textContent = 'Não consegui ler esse áudio. Tente MP3, M4A ou WAV.'; }
+    });
+    enviar.append(arq);
+    box.append(rotulo, btn, enviar);
     if (salvo) {
       const player = document.createElement('audio'); player.controls = true; player.src = salvo.url;
       const link = document.createElement('a'); link.className = 'baixar'; link.textContent = 'Baixar';
@@ -253,6 +305,13 @@ function listarGravadores() {
     }
     div.append(box);
   });
+  div.scrollTop = rolagem;
+  $('#contagem').textContent = `${falas.filter(f => estado.audios.has(f.chave)).length} de ${falas.length} falas com voz humana`;
+}
+
+function microfoneBloqueadoPeloSite() {
+  const politica = document.permissionsPolicy || document.featurePolicy;
+  return politica ? !politica.allowsFeature('microphone') : false;
 }
 
 async function gravar(fala, btn) {
@@ -261,6 +320,7 @@ async function gravar(fala, btn) {
   estado.gravando = true;
   pararDuelo('Preparando o microfone…');
   try {
+    if (microfoneBloqueadoPeloSite()) throw new Error('🚫 O próprio site bloqueia o microfone (Permissions-Policy ou iframe). Ajuste o vercel.json ou envie o áudio em arquivo.');
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Gravação indisponível. Use HTTPS ou localhost num navegador atual.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const rec = new MediaRecorder(stream), pedacos = [];
@@ -269,11 +329,7 @@ async function gravar(fala, btn) {
       stream.getTracks().forEach(t => t.stop());
       let msg = '✅ Gravação pronta. Ela entra no duelo.';
       try {
-        const blob = new Blob(pedacos, { type: rec.mimeType });
-        const buffer = await contextoAudio().decodeAudioData(await blob.arrayBuffer());
-        const antigo = estado.audios.get(fala.chave);
-        if (antigo) URL.revokeObjectURL(antigo.url);
-        estado.audios.set(fala.chave, { buffer, url: URL.createObjectURL(blob), ext: blob.type.includes('mp4') ? 'm4a' : 'webm' });
+        await salvarAudio(fala.chave, new Blob(pedacos, { type: rec.mimeType }));
       } catch (e) {
         console.error(e); msg = 'Não consegui ler o áudio gravado. Tente de novo.';
       }
@@ -289,7 +345,7 @@ async function gravar(fala, btn) {
   } catch (e) {
     estado.gravando = false;
     statusEl.textContent = e.name === 'NotAllowedError'
-      ? '🚫 Microfone bloqueado pelo navegador ou pela política do site. O duelo roda sem gravação.'
+      ? '🚫 Microfone negado. Clique no cadeado ao lado do endereço, permita o microfone e recarregue. Ou envie o áudio em arquivo.'
       : e.message;
   }
 }
@@ -348,8 +404,9 @@ function usarAvatarPadrao() {
 $('#btnPlay').addEventListener('click', iniciarDuelo);
 $('#btnStop').addEventListener('click', () => pararDuelo());
 $('#btnAvatarPadrao').addEventListener('click', usarAvatarPadrao);
-$('#inpRoteiro').addEventListener('change', () => { if (!estado.gravando) listarGravadores(); });
+$('#inpRoteiro').addEventListener('change', () => { if (!estado.gravando) restaurarAudios(); });
 listarGravadores();
+restaurarAudios();
 window.speechSynthesis?.getVoices();
 window.addEventListener('pagehide', () => window.speechSynthesis?.cancel());
 requestAnimationFrame(quadro);
