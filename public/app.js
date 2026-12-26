@@ -6,13 +6,12 @@ const $ = s => document.querySelector(s);
 
 const palco = $('#palco'), ctx = palco.getContext('2d');
 const statusEl = $('#statusDebate');
-const FRASE_PADRAO = 'As urnas não elegeram bolsonaristas!';
 const COR = { convicta: '#ff3b5c', verificadora: '#22e08a' };
 
 const estado = {
   rodando: false, turno: 0, quem: null, legenda: '', abertura: 0, // abertura da boca: 0..1
   marcando: false, gravando: false,
-  audios: { abertura: null, replica: null } // { buffer, texto, url }
+  audios: new Map() // chave da fala -> { buffer, url }
 };
 
 // ---------- Avatares ----------
@@ -92,12 +91,12 @@ function quadro(t) {
     ctx.fillText(avatares[chave].nome, x + 210, 510);
   }
   ctx.fillStyle = '#98a2c9'; ctx.font = '18px system-ui'; ctx.textAlign = 'right';
-  ctx.fillText('ANIMAÇÃO SINTÉTICA', 1260, 28);
+  ctx.fillText('ENCENAÇÃO · ANIMAÇÃO SINTÉTICA', 1260, 28);
   if (estado.legenda) {
     ctx.fillStyle = '#000000b0'; ctx.fillRect(40, 535, 1200, 165);
     ctx.textAlign = 'center';
     if (estado.quem === 'convicta') {
-      ctx.fillStyle = '#ffd23a'; ctx.font = 'bold 18px system-ui'; ctx.fillText('ALEGAÇÃO EM TESTE — NÃO É FATO VERIFICADO', 640, 560);
+      ctx.fillStyle = '#ffd23a'; ctx.font = 'bold 18px system-ui'; ctx.fillText('PERSONAGEM — FALA NÃO VERIFICADA', 640, 560);
     }
     ctx.fillStyle = '#eef1ff'; ctx.font = '28px system-ui';
     // mostra as falas longas em páginas de 3 linhas
@@ -142,7 +141,7 @@ function tocarGravacao(buffer) {
 }
 
 // A voz sintética não expõe o áudio, então a boca segue um ritmo silábico simulado.
-function falarSintetico(texto, chave) {
+function falarTrecho(texto, chave) {
   return new Promise(resolve => {
     let fim = false, id, vigia;
     const u = 'speechSynthesis' in window ? new SpeechSynthesisUtterance(texto) : null;
@@ -170,67 +169,33 @@ function falarSintetico(texto, chave) {
   });
 }
 
+async function falarSintetico(texto, chave) {
+  const turno = estado.turno;
+  for (const trecho of texto.match(/[^.!?:]+[.!?:]*/g) || [texto]) {
+    if (turno !== estado.turno) return;
+    await falarTrecho(trecho.trim(), chave);
+  }
+}
+
 // ---------- Roteiro ----------
-const primeiro = (o, ...chaves) => chaves.map(k => o?.[k]).find(Boolean);
-
-// Aceita os formatos mais comuns de /api/news; ajuste aqui se o seu for diferente.
-function normalizarNoticias(j) {
-  const lista = Array.isArray(j) ? j : primeiro(j, 'itens', 'items', 'articles', 'noticias', 'resultados') || [];
-  return lista.map(n => {
-    const fonte = primeiro(n, 'fonte', 'source', 'veiculo');
-    const data = new Date(primeiro(n, 'data', 'hora', 'publishedAt', 'pubDate', 'date'));
-    return {
-      titulo: primeiro(n, 'titulo', 'title'),
-      fonte: typeof fonte === 'string' ? fonte : fonte?.name,
-      url: primeiro(n, 'url', 'link'),
-      quando: isNaN(data) ? null : data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
-    };
-  }).filter(n => n.titulo && n.fonte && n.quando);
-}
-
-function mostrarFontes(lista) {
-  const ul = $('#listaFontes'); ul.replaceChildren();
-  for (const n of lista) {
-    const li = document.createElement('li');
-    const seguro = /^https?:\/\//i.test(n.url || '');
-    const el = document.createElement(seguro ? 'a' : 'span');
-    if (seguro) { el.href = n.url; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
-    el.textContent = `${n.fonte} · ${n.quando} — ${n.titulo}`;
-    li.append(el); ul.append(li);
+function lerRoteiro() {
+  const falas = [], vistas = {};
+  let quem = null, partes = [];
+  const fechar = () => {
+    const texto = partes.join(' ').trim();
+    partes = [];
+    if (!quem || !texto) return;
+    const base = quem + '|' + texto;
+    vistas[base] = (vistas[base] || 0) + 1;
+    falas.push({ quem, texto, chave: base + '|' + vistas[base] });
+  };
+  for (const linha of $('#inpRoteiro').value.split('\n')) {
+    const m = linha.trim().match(/^(?:pessoa\s+)?(convicta|verificadora)\s*(?::\s*(.*))?$/i);
+    if (m) { fechar(); quem = m[1].toLowerCase(); if (m[2]) partes.push(m[2]); }
+    else if (linha.trim()) partes.push(linha.trim());
   }
-}
-
-async function montarRoteiro(frase) {
-  let noticias = [];
-  try {
-    if (typeof LIVE !== 'undefined') noticias = normalizarNoticias(await LIVE.news(frase.slice(0, 120), 8)).slice(0, 3);
-  } catch (e) { console.warn('API de notícias indisponível:', e.message); }
-
-  const verif = [];
-  const fontes = [...noticias];
-  if (frase === FRASE_PADRAO) {
-    verif.push('Vamos aos dados. O PL, partido de Bolsonaro, elegeu 99 deputados federais em 2022, a maior bancada da Câmara. A frase não se sustenta.');
-    verif.push('Em 2026, segundo a CNN Brasil, na apuração de 5 de outubro, o PL elegeu 121 deputados.');
-    fontes.push(
-      { fonte: 'Agência Brasil', quando: '03/10/2022', titulo: 'PL elege 99 deputados federais', url: 'https://agenciabrasil.ebc.com.br/radioagencia-nacional/politica/audio/2022-10/pl-elege-99-deputados-federais-e-se-torna-maior-bancada-da-camara' },
-      { fonte: 'CNN Brasil', quando: '05/10/2026', titulo: 'Bancadas dos partidos na Câmara', url: 'https://www.cnnbrasil.com.br/eleicoes/bancada-partidos-camara/' });
-  }
-  if (noticias.length) {
-    verif.push('Manchetes relacionadas que encontrei agora:');
-    noticias.forEach(n => verif.push(`${n.fonte}, em ${n.quando}: ${n.titulo}.`));
-    verif.push('Manchete não é prova. Abra a fonte e confira.');
-  } else if (!verif.length) {
-    verif.push('Não encontrei fontes para essa alegação agora. Sem fonte, não posso confirmar nem desmentir.');
-  }
-  mostrarFontes(fontes);
-
-  const { abertura, replica } = estado.audios;
-  return [
-    { quem: 'convicta', texto: abertura?.texto || frase, audio: abertura?.buffer },
-    ...verif.map(texto => ({ quem: 'verificadora', texto })),
-    { quem: 'convicta', texto: replica?.texto || (replica ? '(sua réplica gravada)' : 'Eu ainda tenho dúvidas. Onde posso conferir isso?'), audio: replica?.buffer },
-    { quem: 'verificadora', texto: 'Confira na fonte primária: Tribunal Superior Eleitoral e Câmara dos Deputados. Compare a data e o contexto antes de compartilhar.' }
-  ];
+  fechar();
+  return falas;
 }
 
 // ---------- Reprodução automática ----------
@@ -243,13 +208,13 @@ async function iniciarDuelo() {
   $('#btnPlay').disabled = true; $('#btnStop').disabled = false;
   contextoAudio();
   do {
-    statusEl.textContent = 'Buscando fontes…';
-    const roteiro = await montarRoteiro($('#inpFrase').value.trim() || FRASE_PADRAO);
-    if (!vivo()) return;
+    const roteiro = lerRoteiro();
+    if (!roteiro.length) return pararDuelo('Roteiro vazio. Comece com “Pessoa Convicta”.');
     for (const fala of roteiro) {
       estado.quem = fala.quem; estado.legenda = fala.texto; estado.inicioFala = performance.now();
       statusEl.textContent = `${avatares[fala.quem].nome} está falando…`;
-      await (fala.audio ? tocarGravacao(fala.audio) : falarSintetico(fala.texto, fala.quem));
+      const audio = estado.audios.get(fala.chave)?.buffer;
+      await (audio ? tocarGravacao(audio) : falarSintetico(fala.texto, fala.quem));
       if (!vivo()) return;
       await espera(500);
       if (!vivo()) return;
@@ -269,8 +234,28 @@ function pararDuelo(msg = 'Parado.') {
 // ---------- Gravação ----------
 let pararGravacao = null;
 
-async function gravar(box) {
-  const btn = box.querySelector('.gravar');
+function listarGravadores() {
+  const div = $('#gravadores');
+  div.replaceChildren();
+  lerRoteiro().filter(f => f.quem === 'convicta').forEach((fala, i) => {
+    const box = document.createElement('div'); box.className = 'gravador';
+    const rotulo = document.createElement('small'); rotulo.textContent = `${i + 1}. ${fala.texto}`;
+    const btn = document.createElement('button'); btn.className = 'btn gravar';
+    const salvo = estado.audios.get(fala.chave);
+    btn.textContent = salvo ? '🎤 Regravar' : '🎤 Gravar';
+    btn.addEventListener('click', () => gravar(fala, btn));
+    box.append(rotulo, btn);
+    if (salvo) {
+      const player = document.createElement('audio'); player.controls = true; player.src = salvo.url;
+      const link = document.createElement('a'); link.className = 'baixar'; link.textContent = 'Baixar';
+      link.href = salvo.url; link.download = `fala-${i + 1}.${salvo.ext}`;
+      box.append(player, link);
+    }
+    div.append(box);
+  });
+}
+
+async function gravar(fala, btn) {
   if (pararGravacao) { pararGravacao(); return; }
   if (estado.gravando) return;
   estado.gravando = true;
@@ -279,43 +264,33 @@ async function gravar(box) {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Gravação indisponível. Use HTTPS ou localhost num navegador atual.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const rec = new MediaRecorder(stream), pedacos = [];
-    let texto = '', sr = null;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) {
-      sr = new SR(); sr.lang = 'pt-BR'; sr.continuous = true;
-      sr.onresult = e => { texto = Array.from(e.results, r => r[0].transcript).join(' ').trim(); };
-      sr.onerror = e => console.warn('Legenda automática:', e.error);
-      try { sr.start(); } catch (e) { console.warn(e); }
-    }
     rec.ondataavailable = e => pedacos.push(e.data);
     rec.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
-      await espera(600); // tempo para a última transcrição chegar
+      let msg = '✅ Gravação pronta. Ela entra no duelo.';
       try {
         const blob = new Blob(pedacos, { type: rec.mimeType });
         const buffer = await contextoAudio().decodeAudioData(await blob.arrayBuffer());
-        const antigo = estado.audios[box.dataset.slot];
+        const antigo = estado.audios.get(fala.chave);
         if (antigo) URL.revokeObjectURL(antigo.url);
-        const url = URL.createObjectURL(blob);
-        estado.audios[box.dataset.slot] = { buffer, texto, url };
-        const player = box.querySelector('audio'), link = box.querySelector('.baixar');
-        player.src = url; player.hidden = false;
-        link.href = url; link.download = `${box.dataset.slot}.${blob.type.includes('mp4') ? 'm4a' : 'webm'}`; link.hidden = false;
-        statusEl.textContent = '✅ Gravação pronta. Ela entra no duelo.';
+        estado.audios.set(fala.chave, { buffer, url: URL.createObjectURL(blob), ext: blob.type.includes('mp4') ? 'm4a' : 'webm' });
       } catch (e) {
-        console.error(e); statusEl.textContent = 'Não consegui ler o áudio gravado. Tente de novo.';
+        console.error(e); msg = 'Não consegui ler o áudio gravado. Tente de novo.';
       }
-      btn.textContent = '🎤 Regravar'; btn.classList.remove('gravando');
       estado.gravando = false; $('#btnPlay').disabled = false;
+      listarGravadores();
+      statusEl.textContent = msg;
     };
     rec.start();
     $('#btnPlay').disabled = true;
     btn.textContent = '■ Terminar'; btn.classList.add('gravando');
     statusEl.textContent = '🔴 Gravando…';
-    pararGravacao = () => { pararGravacao = null; sr?.stop(); rec.stop(); };
+    pararGravacao = () => { pararGravacao = null; rec.stop(); };
   } catch (e) {
     estado.gravando = false;
-    statusEl.textContent = e.name === 'NotAllowedError' ? '🚫 Permissão do microfone negada.' : e.message;
+    statusEl.textContent = e.name === 'NotAllowedError'
+      ? '🚫 Microfone bloqueado pelo navegador ou pela política do site. O duelo roda sem gravação.'
+      : e.message;
   }
 }
 
@@ -373,7 +348,8 @@ function usarAvatarPadrao() {
 $('#btnPlay').addEventListener('click', iniciarDuelo);
 $('#btnStop').addEventListener('click', () => pararDuelo());
 $('#btnAvatarPadrao').addEventListener('click', usarAvatarPadrao);
-document.querySelectorAll('.gravador').forEach(box => box.querySelector('.gravar').addEventListener('click', () => gravar(box)));
+$('#inpRoteiro').addEventListener('change', () => { if (!estado.gravando) listarGravadores(); });
+listarGravadores();
 window.speechSynthesis?.getVoices();
 window.addEventListener('pagehide', () => window.speechSynthesis?.cancel());
 requestAnimationFrame(quadro);
