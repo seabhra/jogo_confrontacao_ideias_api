@@ -20,11 +20,14 @@
   <section class="tela">
     <canvas id="palco" width="1280" height="720" aria-label="Animação do duelo"></canvas>
     <div class="player">
+      <button id="btnGravar" class="btn">🎤 Gravar diálogo</button>
       <button id="btnPlay" class="btn principal">▶ Iniciar duelo</button>
       <button id="btnStop" class="btn" disabled>■ Parar</button>
       <label class="check"><input type="checkbox" id="chkLoop"> Repetir</label>
     </div>
     <p class="status-debate" id="statusDebate" role="status">Pronto. Aperte “Iniciar duelo”.</p>
+    <p class="dica"><span id="contagem"></span> <a id="baixar" class="baixar" hidden>Baixar áudio</a></p>
+    <p class="dica">Grave tudo de uma vez: leia a fala que aparece no palco e toque em “Próxima fala” quando terminar. “Parar” encerra antes do fim.</p>
     <ul class="fontes">
       <li><a target="_blank" rel="noopener" href="https://www.bloomberglinea.com.br/brasil/apos-2-turno-pl-lidera-com-seis-governadores-pt-faz-quatro-todos-no-nordeste/">Bloomberg Línea — governadores eleitos em 2026</a></li>
       <li><a target="_blank" rel="noopener" href="https://www.cnnbrasil.com.br/eleicoes/bancada-partidos-camara/">CNN Brasil — bancadas na Câmara</a></li>
@@ -113,12 +116,6 @@ Acho que é o melhor que vocês fazem.</textarea>
       <button id="btnAvatarPadrao" class="btn">Voltar ao avatar fictício</button>
     </div>
 
-    <div class="bloco">
-      <span class="rotulo">SUA VOZ NOS DOIS FALANTES</span>
-      <p class="dica" id="contagem"></p>
-      <div id="gravadores"></div>
-      <p class="dica">Grave você as falas dos dois personagens. Fala sem gravação aparece só como legenda, sem som. Os áudios ficam salvos neste navegador.</p>
-    </div>
   </aside>
 </main>
 
