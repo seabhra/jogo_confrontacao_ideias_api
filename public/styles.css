@@ -7,65 +7,76 @@
 [hidden] { display: none !important; }
 body { background: var(--fundo); color: var(--texto); font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
 
-/* Fundos */
+/* Fundos e Header (Mantidos) */
 .bg-aurora { position: fixed; inset: -20%; z-index: -3; background: radial-gradient(40% 40% at 15% 20%, #3aa0ff2e, transparent 60%), radial-gradient(45% 45% at 85% 15%, #ff3b5c26, transparent 60%); filter: blur(20px); animation: aurora 22s infinite alternate; }
 @keyframes aurora { 0% { transform: translate(0,0); } 100% { transform: translate(3%,-3%) rotate(6deg); } }
 .bg-grain { position: fixed; inset: 0; z-index: -2; opacity: .05; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-
-/* Header */
 .topo { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem; border-bottom: 1px solid var(--borda); background: rgba(10, 15, 34, 0.8); backdrop-filter: blur(8px); }
 .rotulo { font-size: .7rem; letter-spacing: .14em; color: var(--suave); text-transform: uppercase; }
 .titulo h1 { font-size: 1.4rem; letter-spacing: .08em; font-weight: 900; }
 .titulo h1 span { color: var(--amarelo); }
-.titulo p { font-size: .75rem; color: var(--suave); }
 .mini { background: var(--surface); border: 1px solid var(--borda); color: var(--texto); padding: 0.4rem 0.8rem; border-radius: 8px; cursor: pointer; transition: 0.2s; }
-.mini:hover { border-color: var(--azul); background: var(--surface2); }
+.mini:hover { border-color: var(--azul); }
 
-/* Arena */
+/* Arena e Avatares */
 .arena-dialogo { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 2rem; padding: 2rem; flex: 1; align-items: center; max-width: 1400px; margin: 0 auto; width: 100%; }
 .painel-lateral { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-
-/* Avatares com Efeito de Fala */
 .avatar-wrapper { text-align: center; position: relative; }
 .avatar-circle { 
   width: 140px; height: 140px; border-radius: 50%; margin: 0 auto; 
   border: 3px solid rgba(255,255,255,0.1); overflow: hidden; 
   display: flex; align-items: center; justify-content: center; 
-  transition: all 0.3s ease; position: relative; z-index: 2;
+  transition: all 0.2s ease; position: relative; z-index: 2; background: #000;
 }
 .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
 .espelhado { transform: scaleX(-1); } 
 
-/* Estados de Fala (Glow e Pulso) */
-.falando-convicta { 
-  border-color: var(--vermelho) !important; 
-  box-shadow: 0 0 30px rgba(255, 59, 92, 0.6), inset 0 0 20px rgba(255, 59, 92, 0.3); 
-  animation: pulseRed 1.5s infinite;
-}
-.falando-verificadora { 
-  border-color: var(--verde) !important; 
-  box-shadow: 0 0 30px rgba(34, 224, 138, 0.6), inset 0 0 20px rgba(34, 224, 138, 0.3); 
-  animation: pulseGreen 1.5s infinite;
+/* Glow de Fala */
+.falando-convicta { border-color: var(--vermelho) !important; box-shadow: 0 0 30px rgba(255, 59, 92, 0.6); }
+.falando-verificadora { border-color: var(--verde) !important; box-shadow: 0 0 30px rgba(34, 224, 138, 0.6); }
+
+/* Canvas de Boca (Lip Sync) */
+.mouth-overlay {
+  position: absolute; bottom: 25%; left: 50%; transform: translateX(-50%);
+  z-index: 3; pointer-events: none; opacity: 0.9; mix-blend-mode: screen;
 }
 
-@keyframes pulseRed { 0%, 100% { box-shadow: 0 0 20px rgba(255, 59, 92, 0.4); } 50% { box-shadow: 0 0 40px rgba(255, 59, 92, 0.8); } }
-@keyframes pulseGreen { 0%, 100% { box-shadow: 0 0 20px rgba(34, 224, 138, 0.4); } 50% { box-shadow: 0 0 40px rgba(34, 224, 138, 0.8); } }
-
-.tag-nome { font-size: 0.9rem; opacity: 0.8; margin-top: 1rem; display: block; font-weight: 600; letter-spacing: 0.05em; }
-
-/* Barra de Convicção */
+.tag-nome { font-size: 0.9rem; opacity: 0.8; margin-top: 1rem; font-weight: 600; }
 .barra-conviccao { width: 100px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; margin: 15px auto 0; overflow: hidden; }
-.barra-conviccao .fill { height: 100%; background: linear-gradient(90deg, var(--verde), var(--amarelo), var(--vermelho)); width: 100%; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+.barra-conviccao .fill { height: 100%; background: linear-gradient(90deg, var(--verde), var(--amarelo), var(--vermelho)); width: 100%; transition: width 0.8s; }
 
-/* Centro e Visualizador de Áudio */
+/* Centro e Gravação */
 .centro-controle { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
 .topico-atual { margin-bottom: 2rem; }
-.topico-atual h3 { font-size: 1.6rem; margin-top: 0.5rem; color: var(--texto); text-shadow: 0 0 20px rgba(255,255,255,0.1); }
-.status-debate { font-size: 1rem; color: var(--amarelo); font-style: italic; min-height: 1.5em; opacity: 0.9; }
+.topico-atual h3 { font-size: 1.4rem; margin-top: 0.5rem; color: var(--texto); }
 
-.audio-viz { display: flex; gap: 4px; height: 30px; align-items: center; margin-top: 2rem; opacity: 0.3; transition: opacity 0.3s; }
+.painel-gravacao { 
+  background: rgba(255,255,255,0.03); border: 1px solid var(--borda); 
+  border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 400px; margin-bottom: 1.5rem;
+}
+.btn-gravar {
+  width: 100%; padding: 1rem; border-radius: 12px; border: none;
+  background: linear-gradient(135deg, var(--vermelho), #ff6b81);
+  color: white; font-weight: bold; font-size: 1rem; cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s; user-select: none;
+}
+.btn-gravar:active, .btn-gravar.gravando {
+  transform: scale(0.96); box-shadow: 0 0 20px rgba(255, 59, 92, 0.6);
+  background: linear-gradient(135deg, #ff1f45, var(--vermelho));
+}
+.dica-gravacao { font-size: 0.75rem; color: var(--suave); margin-top: 0.8rem; }
+
+.transcricao-box { 
+  margin-top: 1rem; padding: 0.8rem; background: rgba(0,0,0,0.3); 
+  border-radius: 8px; border-left: 3px solid var(--azul); text-align: left; 
+}
+.label-trans { font-size: 0.65rem; color: var(--azul); text-transform: uppercase; display: block; margin-bottom: 4px; }
+#textoTranscrito { font-size: 0.9rem; color: var(--texto); line-height: 1.4; }
+
+.status-debate { font-size: 0.9rem; color: var(--amarelo); font-style: italic; min-height: 1.5em; }
+.audio-viz { display: flex; gap: 4px; height: 30px; align-items: center; margin-top: 1.5rem; opacity: 0.3; transition: opacity 0.3s; }
 .audio-viz.ativo { opacity: 1; }
-.audio-viz .bar { width: 4px; background: var(--azul); border-radius: 2px; animation: soundBar 0.5s infinite ease-in-out alternate; }
+.audio-viz .bar { width: 4px; background: var(--azul); border-radius: 2px; animation: soundBar 0.4s infinite ease-in-out alternate; }
 .audio-viz .bar:nth-child(1) { height: 10px; animation-delay: 0.1s; }
 .audio-viz .bar:nth-child(2) { height: 20px; animation-delay: 0.2s; }
 .audio-viz .bar:nth-child(3) { height: 30px; animation-delay: 0.3s; background: var(--amarelo); }
@@ -75,9 +86,7 @@ body { background: var(--fundo); color: var(--texto); font-family: system-ui, sa
 
 .rodape { padding: 1rem; text-align: center; font-size: .75rem; color: var(--suave); border-top: 1px solid var(--borda); background: rgba(10, 15, 34, 0.8); }
 
-/* Responsividade */
 @media (max-width: 900px) { 
-  .arena-dialogo { grid-template-columns: 1fr; gap: 3rem; padding: 1rem; } 
-  .centro-controle { order: -1; margin-bottom: 2rem; }
-  .avatar-circle { width: 110px; height: 110px; }
+  .arena-dialogo { grid-template-columns: 1fr; gap: 2rem; padding: 1rem; } 
+  .centro-controle { order: -1; }
 }
