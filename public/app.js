@@ -11,7 +11,7 @@ const COR = { convicta: '#ff3b5c', verificadora: '#22e08a' };
 const estado = {
   rodando: false, turno: 0, quem: null, legenda: '', abertura: 0, // abertura da boca: 0..1
   marcando: false, gravando: false,
-  audios: new Map() // chave da fala -> { buffer, url }
+  gravacao: null // { blob, marcas, roteiro, buffer, url } — um único áudio para o duelo
 };
 
 // ---------- Avatares ----------
@@ -104,7 +104,10 @@ function quadro(t) {
     const linhas = quebrarLinhas(estado.legenda, 1140);
     const paginas = Math.ceil(linhas.length / 3);
     const pag = Math.min(paginas - 1, Math.floor((t - estado.inicioFala) / 5500));
-    linhas.slice(pag * 3, pag * 3 + 3).forEach((l, i) => ctx.fillText(l, 640, 598 + i * 38));
+    if (estado.gravando) {
+      ctx.font = '22px system-ui';
+      quebrarLinhas(estado.legenda, 1140).slice(0, 5).forEach((l, i) => ctx.fillText(l, 640, 588 + i * 26));
+    } else linhas.slice(pag * 3, pag * 3 + 3).forEach((l, i) => ctx.fillText(l, 640, 598 + i * 38));
   }
   requestAnimationFrame(quadro);
 }
@@ -119,15 +122,23 @@ function contextoAudio() {
 
 let pararFalaAtual = () => {};
 
-function tocarGravacao(buffer) {
+// Toca o áudio único e troca de falante nos instantes marcados durante a gravação.
+function tocarGravacao({ buffer, marcas }, falas) {
   return new Promise(resolve => {
     const ac = contextoAudio();
     const src = ac.createBufferSource(), an = ac.createAnalyser();
     an.fftSize = 512; src.buffer = buffer;
     src.connect(an); an.connect(ac.destination);
     const dados = new Uint8Array(an.fftSize);
-    let id;
+    let id, atual = -1, inicio;
     const medir = () => {
+      const t = ac.currentTime - inicio;
+      let i = 0;
+      while (i + 1 < marcas.length && t >= marcas[i + 1]) i++;
+      if (i !== atual) {
+        atual = i; mostrarFala(falas[i]);
+        statusEl.textContent = `${avatares[falas[i].quem].nome} está falando…`;
+      }
       an.getByteTimeDomainData(dados);
       let soma = 0;
       for (const v of dados) soma += ((v - 128) / 128) ** 2;
@@ -137,11 +148,15 @@ function tocarGravacao(buffer) {
     };
     src.onended = () => { cancelAnimationFrame(id); estado.abertura = 0; resolve(); };
     pararFalaAtual = () => src.stop();
-    medir(); src.start();
+    src.start(); inicio = ac.currentTime; medir();
   });
 }
 
-// Fala ainda sem gravação: só a legenda, em silêncio e com a boca parada. Não há voz sintética.
+function mostrarFala(fala) {
+  estado.quem = fala.quem; estado.legenda = fala.texto; estado.inicioFala = performance.now();
+}
+
+// Sem gravação: só a legenda, em silêncio. Não há voz sintética.
 function mostrarSemVoz(texto) {
   return new Promise(resolve => {
     const t = setTimeout(resolve, 60 * texto.length + 900);
@@ -151,15 +166,12 @@ function mostrarSemVoz(texto) {
 
 // ---------- Roteiro ----------
 function lerRoteiro() {
-  const falas = [], vistas = {};
+  const falas = [];
   let quem = null, partes = [];
   const fechar = () => {
     const texto = partes.join(' ').trim();
     partes = [];
-    if (!quem || !texto) return;
-    const base = quem + '|' + texto;
-    vistas[base] = (vistas[base] || 0) + 1;
-    falas.push({ quem, texto, chave: base + '|' + vistas[base] });
+    if (quem && texto) falas.push({ quem, texto });
   };
   for (const linha of $('#inpRoteiro').value.split('\n')) {
     const m = linha.trim().match(/^(?:pessoa\s+)?(convicta|verificadora)\s*(?::\s*(.*))?$/i);
@@ -182,13 +194,18 @@ async function iniciarDuelo() {
   do {
     const roteiro = lerRoteiro();
     if (!roteiro.length) return pararDuelo('Roteiro vazio. Comece com “Pessoa Convicta”.');
-    for (const fala of roteiro) {
-      estado.quem = fala.quem; estado.legenda = fala.texto; estado.inicioFala = performance.now();
-      statusEl.textContent = estado.audios.has(fala.chave) ? `${avatares[fala.quem].nome} está falando…` : `${avatares[fala.quem].nome}: falta gravar esta fala (só legenda).`;
-      const audio = estado.audios.get(fala.chave)?.buffer;
-      await (audio ? tocarGravacao(audio) : mostrarSemVoz(fala.texto));
+    const g = gravacaoValida(roteiro);
+    if (g) {
+      await tocarGravacao(g, roteiro);
       if (!vivo()) return;
       await espera(500);
+      if (!vivo()) return;
+    }
+    // falas que ficaram sem gravação
+    for (const fala of roteiro.slice(g ? g.marcas.length : 0)) {
+      mostrarFala(fala);
+      statusEl.textContent = 'Sem gravação: só legenda.';
+      await mostrarSemVoz(fala.texto);
       if (!vivo()) return;
     }
   } while ($('#chkLoop').checked);
@@ -203,10 +220,16 @@ function pararDuelo(msg = 'Parado.') {
   statusEl.textContent = msg;
 }
 
-// ---------- Gravação ----------
-let pararGravacao = null;
+// ---------- Gravação (um botão para os dois falantes) ----------
+let avancar = null, encerrar = null;
+const btnGravar = $('#btnGravar');
+const assinatura = falas => JSON.stringify(falas);
 
-// Guarda os áudios neste navegador, para não se perderem ao recarregar.
+function gravacaoValida(falas) {
+  const g = estado.gravacao;
+  return g && g.roteiro === assinatura(falas) ? g : null;
+}
+
 function banco(modo, fn) {
   return new Promise((ok, erro) => {
     const abrir = indexedDB.open('duelo', 1);
@@ -220,52 +243,20 @@ function banco(modo, fn) {
   });
 }
 
-async function usarAudio(chave, blob) {
-  const buffer = await contextoAudio().decodeAudioData(await blob.arrayBuffer());
-  const antigo = estado.audios.get(chave);
-  if (antigo) URL.revokeObjectURL(antigo.url);
-  const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('mpeg') ? 'mp3' : blob.type.includes('ogg') ? 'ogg' : blob.type.includes('wav') ? 'wav' : 'webm';
-  estado.audios.set(chave, { buffer, url: URL.createObjectURL(blob), ext });
+async function usarGravacao(dados) {
+  const buffer = await contextoAudio().decodeAudioData(await dados.blob.arrayBuffer());
+  if (estado.gravacao) URL.revokeObjectURL(estado.gravacao.url);
+  estado.gravacao = { ...dados, buffer, url: URL.createObjectURL(dados.blob) };
 }
 
-async function salvarAudio(chave, blob) {
-  await usarAudio(chave, blob);
-  try { await banco('readwrite', st => st.put(blob, chave)); } catch (e) { console.warn('Áudio não foi salvo:', e); }
-}
-
-async function restaurarAudios() {
-  for (const { chave } of lerRoteiro()) {
-    try {
-      const blob = await banco('readonly', st => st.get(chave));
-      if (blob) await usarAudio(chave, blob);
-    } catch (e) { console.warn(e); }
-  }
-  listarGravadores();
-}
-
-function listarGravadores() {
-  const div = $('#gravadores'), rolagem = div.scrollTop;
-  div.replaceChildren();
-  const falas = lerRoteiro();
-  falas.forEach((fala, i) => {
-    const box = document.createElement('div'); box.className = 'gravador ' + fala.quem;
-    const rotulo = document.createElement('small');
-    rotulo.textContent = `${i + 1}. ${avatares[fala.quem].nome}: ${fala.texto}`;
-    const btn = document.createElement('button'); btn.className = 'btn gravar';
-    const salvo = estado.audios.get(fala.chave);
-    btn.textContent = salvo ? '🎤 Regravar' : '🎤 Gravar';
-    btn.addEventListener('click', () => gravar(fala, btn));
-    box.append(rotulo, btn);
-    if (salvo) {
-      const player = document.createElement('audio'); player.controls = true; player.src = salvo.url;
-      const link = document.createElement('a'); link.className = 'baixar'; link.textContent = 'Baixar';
-      link.href = salvo.url; link.download = `fala-${i + 1}.${salvo.ext}`;
-      box.append(player, link);
-    }
-    div.append(box);
-  });
-  div.scrollTop = rolagem;
-  $('#contagem').textContent = `${falas.filter(f => estado.audios.has(f.chave)).length} de ${falas.length} falas gravadas com a sua voz`;
+function atualizarPainel() {
+  const falas = lerRoteiro(), g = gravacaoValida(falas), link = $('#baixar');
+  btnGravar.textContent = g ? '🎤 Regravar diálogo' : '🎤 Gravar diálogo';
+  $('#contagem').textContent = g
+    ? `${g.marcas.length} de ${falas.length} falas gravadas com a sua voz`
+    : estado.gravacao ? 'O roteiro mudou: grave o diálogo de novo.' : 'Nenhuma gravação ainda.';
+  link.hidden = !g;
+  if (g) { link.href = g.url; link.download = `duelo.${g.blob.type.includes('mp4') ? 'm4a' : 'webm'}`; }
 }
 
 function microfoneBloqueadoPeloSite() {
@@ -273,36 +264,59 @@ function microfoneBloqueadoPeloSite() {
   return politica ? !politica.allowsFeature('microphone') : false;
 }
 
-async function gravar(fala, btn) {
-  if (pararGravacao) { pararGravacao(); return; }
+async function gravar() {
+  if (avancar) return avancar();
   if (estado.gravando) return;
-  estado.gravando = true;
+  const falas = lerRoteiro();
+  if (!falas.length) { statusEl.textContent = 'Roteiro vazio.'; return; }
   pararDuelo('Preparando o microfone…');
+  estado.gravando = true; btnGravar.disabled = true; $('#btnPlay').disabled = true;
+  const liberar = () => {
+    estado.gravando = false; avancar = encerrar = null;
+    estado.quem = null; estado.legenda = '';
+    btnGravar.disabled = false; btnGravar.classList.remove('gravando');
+    $('#btnPlay').disabled = false; $('#btnStop').disabled = true; $('#inpRoteiro').disabled = false;
+    atualizarPainel();
+  };
   try {
     if (microfoneBloqueadoPeloSite()) throw new Error('🚫 O próprio site bloqueia o microfone (Permissions-Policy ou iframe). Ajuste o vercel.json.');
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Gravação indisponível. Use HTTPS ou localhost num navegador atual.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const rec = new MediaRecorder(stream), pedacos = [];
+    const rec = new MediaRecorder(stream), pedacos = [], marcas = [0];
+    let inicio;
+    const guiar = () => {
+      const i = marcas.length - 1;
+      mostrarFala(falas[i]);
+      btnGravar.textContent = i + 1 < falas.length ? `Próxima fala ▶ (${i + 1}/${falas.length})` : '■ Terminar gravação';
+      statusEl.textContent = `🔴 Leia como ${avatares[falas[i].quem].nome}.`;
+    };
     rec.ondataavailable = e => pedacos.push(e.data);
     rec.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
-      let msg = '✅ Gravação pronta. Ela entra no duelo.';
+      let msg = '✅ Gravação pronta. Aperte “Iniciar duelo”.';
       try {
-        await salvarAudio(fala.chave, new Blob(pedacos, { type: rec.mimeType }));
+        const dados = { blob: new Blob(pedacos, { type: rec.mimeType }), marcas, roteiro: assinatura(falas) };
+        await usarGravacao(dados);
+        try { await banco('readwrite', st => st.put(dados, 'duelo')); } catch (e) { console.warn('Áudio não foi salvo:', e); }
       } catch (e) {
         console.error(e); msg = 'Não consegui ler o áudio gravado. Tente de novo.';
       }
-      estado.gravando = false; $('#btnPlay').disabled = false;
-      listarGravadores();
-      statusEl.textContent = msg;
+      liberar(); statusEl.textContent = msg;
+    };
+    rec.onstart = () => {
+      inicio = performance.now();
+      encerrar = () => { avancar = encerrar = null; btnGravar.disabled = true; rec.stop(); };
+      avancar = () => {
+        if (marcas.length >= falas.length) return encerrar();
+        marcas.push((performance.now() - inicio) / 1000); guiar();
+      };
+      btnGravar.disabled = false; btnGravar.classList.add('gravando');
+      $('#btnStop').disabled = false; $('#inpRoteiro').disabled = true;
+      guiar();
     };
     rec.start();
-    $('#btnPlay').disabled = true;
-    btn.textContent = '■ Terminar'; btn.classList.add('gravando');
-    statusEl.textContent = '🔴 Gravando…';
-    pararGravacao = () => { pararGravacao = null; rec.stop(); };
   } catch (e) {
-    estado.gravando = false;
+    liberar();
     statusEl.textContent = e.name === 'NotAllowedError'
       ? '🚫 Microfone negado. Clique no cadeado ao lado do endereço, permita o microfone e recarregue.'
       : e.message;
@@ -361,9 +375,12 @@ function usarAvatarPadrao() {
 
 // ---------- Início ----------
 $('#btnPlay').addEventListener('click', iniciarDuelo);
-$('#btnStop').addEventListener('click', () => pararDuelo());
+$('#btnStop').addEventListener('click', () => encerrar ? encerrar() : pararDuelo());
 $('#btnAvatarPadrao').addEventListener('click', usarAvatarPadrao);
-$('#inpRoteiro').addEventListener('change', () => { if (!estado.gravando) restaurarAudios(); });
-listarGravadores();
-restaurarAudios();
+btnGravar.addEventListener('click', gravar);
+$('#inpRoteiro').addEventListener('change', atualizarPainel);
+atualizarPainel();
+banco('readonly', st => st.get('duelo'))
+  .then(d => d && usarGravacao(d).then(atualizarPainel))
+  .catch(e => console.warn(e));
 requestAnimationFrame(quadro);
