@@ -5,6 +5,107 @@
 "use strict";
 const $ = s => document.querySelector(s);
 
+
+const BancoDeTemas = [
+  {
+    id: 'eleicoes',
+    titulo: 'Integridade das Eleições',
+    afirmacoes: [
+      "As urnas eletrônicas não são auditáveis e podem ser fraudadas.",
+      "A maioria dos governadores bolsonaristas foi impedida de assumir.",
+      "Flávio Bolsonaro fugiu do país por perseguição política."
+    ]
+  },
+  {
+    id: 'vacinas',
+    titulo: 'Saúde e Vacinas',
+    afirmacoes: [
+      "As vacinas causam mais mortes do que a doença em si.",
+      "A cloroquina foi comprovadamente eficaz e foi proibida por interesses."
+    ]
+  }
+];
+
+const SistemaDeDebate = {
+  temaAtual: null,
+  turno: 0,
+  historico: [],
+
+  iniciarTema(temaId) {
+    this.temaAtual = typeof temaId === 'string' && BancoDeTemas.find(t => t.id === temaId) 
+                     ? BancoDeTemas.find(t => t.id === temaId)
+                     : { titulo: textoCustom, afirmacoes: [textoCustom] };
+    
+    document.getElementById('telaSelecao').hidden = true;
+    document.getElementById('arenaDialogo').hidden = false;
+    document.getElementById('tituloTopico').innerText = this.temaAtual.titulo;
+    
+    this.proximoTurno();
+  },
+
+  proximoTurno() {
+    // 1. Pessoa Convicta fala (Baseado no índice do turno)
+    const fala = this.temaAtual.afirmacoes[this.turno % this.temaAtual.afirmacoes.length];
+    this.adicionarMensagem('convicta', fala);
+
+    // 2. Gerar opções de resposta para a Verificadora
+    this.gerarOpcoesResposta(fala);
+  },
+
+  adicionarMensagem(lado, texto) {
+    const container = document.getElementById(lado === 'convicta' ? 'chatConvicta' : 'chatVerificadora');
+    const balao = document.createElement('div');
+    balao.className = `balao-msg ${lado}`;
+    balao.innerText = texto;
+    container.appendChild(balao);
+    container.scrollTop = container.scrollHeight;
+  },
+
+  gerarOpcoesResposta(afirmacao) {
+    const container = document.getElementById('opcoesResposta');
+    container.innerHTML = '';
+    
+    // Simulação de IA gerando contra-argumentos
+    const respostas = [
+      "Apresente dados oficiais que contradizem essa fala.",
+      "Questione a fonte primária dessa informação.",
+      "Use lógica para expor a falácia do argumento."
+    ];
+
+    respostas.forEach(resp => {
+      const btn = document.createElement('button');
+      btn.className = 'btn-opcao';
+      btn.innerText = resp;
+      btn.onclick = () => this.responderJogador(resp);
+      container.appendChild(btn);
+    });
+  },
+
+  responderJogador(textoResposta) {
+    this.adicionarMensagem('verificadora', textoResposta);
+    this.turno++;
+    
+    // Pequeno delay para simular "pensamento" da Convicta
+    setTimeout(() => this.proximoTurno(), 1500);
+  }
+};
+
+// Inicialização dos botões de tema
+const grid = document.getElementById('gridTemas');
+BancoDeTemas.forEach(tema => {
+  const btn = document.createElement('button');
+  btn.className = 'card-tema';
+  btn.innerText = tema.titulo;
+  btn.onclick = () => SistemaDeDebate.iniciarTema(tema.id);
+  grid.appendChild(btn);
+});
+
+document.getElementById('btnIniciarCustom').onclick = () => {
+  const val = document.getElementById('inputTemaCustom').value;
+  if(val) SistemaDeDebate.iniciarTema(val);
+};
+
+
 /* Desafios do jogo (a alegação a confrontar). As EVIDÊNCIAS vêm ao vivo. */
 const TEMAS = [
   { alegacao: "As urnas não elegeram bolsonaristas!", newsQuery: "urnas eletrônicas PL bancada eleitos deputados", wiki: "Urna eletrônica brasileira", camara: "PL", bancada: true },
@@ -13,7 +114,7 @@ const TEMAS = [
   { alegacao: "As Forças Armadas comprovaram fraude!", newsQuery: "relatório Forças Armadas urnas fraude TSE eleição", wiki: "Urna eletrônica brasileira", camara: null, bancada: false },
   { alegacao: "O partido não aceita o resultado!", newsQuery: "PL resultado eleição anulação urnas segundo turno", wiki: "Eleições gerais no Brasil em 2022", camara: "PL", bancada: true }
 ];
-const AVATARES = ["🧑‍🏫", "🕵️", "🤖", "🧑‍🎤", "🦉", "🧠"];
+
 
 const estado = {
   rodada: 0, conv: 95, encerrada: false, mult: 1, carregando: false,
