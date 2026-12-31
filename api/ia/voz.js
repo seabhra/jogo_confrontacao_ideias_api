@@ -1,104 +1,174 @@
-// Clona a voz do próprio usuário (VoxCPM) e gera as falas. A chave nunca vai para o navegador.
-// Variáveis na Vercel: VOXCPM_API_URL
-import { createHash, timingSafeEqual } from "node:crypto";
 
-// URL base do seu serviço VoxCPM (ex: http://localhost:8000 ou https://seu-endpoint-voxcpm.com)
-const VOXCPM_URL = process.env.VOXCPM_API_URL; 
+// ==========================================
+// DUELO DA REALIDADE - VOXCPM2
+// Geração de voz via Hugging Face Gradio
+// ==========================================
 
-const resumo = s => createHash("sha256").update(String(s)).digest();
-const idValido = v => typeof v === "string" && /^[A-Za-z0-9]{10,40}$/.test(v);
+const VOXCPM_URL = process.env.VOXCPM_API_URL;
+
+const API_NAME = "gerar_voz";
 
 export default async function handler(req, res) {
-  const { DUELO_SENHA: senha } = process.env;
-  
-  if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
-  if (!VOXCPM_URL || !senha) return res.status(500).json({ erro: "Configure VOXCPM_API_URL e DUELO_SENHA na Vercel." });
-  
-  const b = req.body || {};
-  
-  // Verificação de segurança
-  if (!timingSafeEqual(resumo(b.senha), resumo(senha))) return res.status(401).json({ erro: "Senha incorreta." });
+  if (req.method !== "POST") {
+    return res.status(405).json({
+      erro: "Use POST."
+    });
+  }
 
-  // Helper para chamar a API externa do VoxCPM
-  const chamarVoxCPM = async (caminho, opcoes = {}) => {
-    try {
-      const r = await fetch(VOXCPM_URL + caminho, opcoes);
-      if (!r.ok) {
-        const textoErro = await r.text().catch(() => "Erro desconhecido");
-        throw new Error(`VoxCPM respondeu HTTP ${r.status}: ${textoErro}`);
-      }
-      return r;
-    } catch (e) {
-      console.error("Erro ao comunicar com VoxCPM:", e);
-      throw new Error("Falha na comunicação com o serviço de voz.");
-    }
-  };
+  if (!VOXCPM_URL) {
+    return res.status(500).json({
+      erro: "Configure VOXCPM_API_URL na Vercel."
+    });
+  }
+
+  const texto = req.body?.texto;
+
+  if (
+    typeof texto !== "string" ||
+    !texto.trim() ||
+    texto.length > 1200
+  ) {
+    return res.status(400).json({
+      erro: "O texto deve ter entre 1 e 1200 caracteres."
+    });
+  }
+
+  const baseURL = VOXCPM_URL.replace(/\/+$/, "");
 
   try {
-    // 1. CLONAR / TREINAR VOZ
-    // Recebe o áudio do usuário e envia para treinamento/registro no VoxCPM
-    if (b.acao === "clonar") {
-      if (typeof b.audio !== "string" || b.audio.length < 1000 || b.audio.length > 4_000_000)
-        return res.status(400).json({ erro: "Amostra de voz ausente ou grande demais." });
-      
-      // Decodifica o base64 recebido do frontend
-      const audioBuffer = Buffer.from(b.audio, "base64");
-      
-      // Prepara FormData para enviar ao backend Python/Node do VoxCPM
-      const form = new FormData();
-      // 'file' é o campo padrão esperado por muitas APIs de upload. Ajuste se necessário.
-      form.append("file", new Blob([audioBuffer], { type: "audio/wav" }), "voz_usuario.wav");
-      form.append("speaker_id", b.speakerId || "user_default"); // Identificador opcional
-
-      const respostaVox = await chamarVoxCPM("/clone", { 
-        method: "POST", 
-        body: form 
-      });
-      
-      const dados = await respostaVox.json();
-      
-      // Retorna o ID da voz gerada/clonada para o frontend salvar
-      return res.status(200).json({ voz: dados.voice_id || dados.id });
-    }
-
-    // Validação básica do ID da voz antes de gerar
-    if (!idValido(b.voz)) return res.status(400).json({ erro: "ID de voz inválido." });
-
-    // 2. GERAR FALA (TTS)
-    if (b.acao === "falar") {
-      if (typeof b.texto !== "string" || !b.texto.trim() || b.texto.length > 600)
-        return res.status(400).json({ erro: "Cada fala deve ter entre 1 e 600 caracteres." });
-      
-      // Chama o endpoint de inferência do VoxCPM
-      const respostaAudio = await chamarVoxCPM("/generate", {
+    // 1. Envia o texto para a fila Gradio
+    const envio = await fetch(
+      `${baseURL}/gradio_api/call/${API_NAME}`,
+      {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          text: b.texto, 
-          speaker_id: b.voz,
-          language: "pt-BR" // Força português brasileiro se suportado
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          data: [texto.trim()]
         })
+      }
+    );
+
+    if (!envio.ok) {
+      throw new Error(
+        `Falha ao enviar texto ao Gradio: HTTP ${envio.status}`
+      );
+    }
+
+    const tarefa = await envio.json();
+
+    if (!tarefa.event_id) {
+      throw new Error("O Gradio não retornou o identificador da tarefa.");
+    }
+
+    // 2. Aguarda o processamento da voz
+    const resultado = await fetch(
+      `${baseURL}/gradio_api/call/${API_NAME}/${tarefa.event_id}`,
+      {
+        headers: {
+          "Accept": "text/event-stream"
+        }
+      }
+    );
+
+    if (!resultado.ok || !resultado.body) {
+      throw new Error(
+        `Falha ao consultar resultado: HTTP ${resultado.status}`
+      );
+    }
+
+    // 3. Lê o resultado enviado pelo Gradio via SSE
+    const leitor = resultado.body.getReader();
+    const decodificador = new TextDecoder();
+
+    let buffer = "";
+    let dadosFinais = null;
+
+    while (true) {
+      const { value, done } = await leitor.read();
+
+      if (done) break;
+
+      buffer += decodificador.decode(value, {
+        stream: true
       });
 
-      // O VoxCPM geralmente retorna o áudio binário diretamente ou um JSON com URL/Base64.
-      // Assumindo aqui que ele retorna o binário do áudio (ex: WAV ou MP3).
-      const audioBuffer = await respostaAudio.arrayBuffer();
-      
-      // Define o tipo de conteúdo adequado (ajuste se o VoxCPM retornar WAV)
-      res.setHeader("content-type", "audio/mpeg"); 
-      return res.status(200).send(Buffer.from(audioBuffer));
+      const eventos = buffer.split("\n\n");
+      buffer = eventos.pop() || "";
+
+      for (const evento of eventos) {
+        const linha = evento
+          .split("\n")
+          .find(l => l.startsWith("data:"));
+
+        if (!linha) continue;
+
+        const conteudo = linha.slice(5).trim();
+
+        if (conteudo === "[DONE]") continue;
+
+        let dados;
+
+        try {
+          dados = JSON.parse(conteudo);
+        } catch {
+          continue;
+        }
+
+        if (dados?.error) {
+          throw new Error(dados.error);
+        }
+
+        if (Array.isArray(dados)) {
+          dadosFinais = dados[0];
+        }
+      }
     }
 
-    // 3. APAGAR VOZ (Limpeza)
-    if (b.acao === "apagar") {
-      await chamarVoxCPM(`/delete/${b.voz}`, { method: "POST" }); // Ou DELETE, dependendo da sua API
-      return res.status(200).json({ ok: true });
+    // 4. Localiza o arquivo WAV produzido pelo Gradio
+    const arquivoURL =
+      dadosFinais?.url ||
+      dadosFinais?.path;
+
+    if (!arquivoURL) {
+      throw new Error("O Gradio não retornou o arquivo de áudio.");
     }
 
-    return res.status(400).json({ erro: "Ação desconhecida. Use 'clonar', 'falar' ou 'apagar'." });
+    const urlAudio = new URL(arquivoURL, baseURL);
 
-  } catch (e) {
-    console.error(e);
-    return res.status(502).json({ erro: e.message });
+    if (urlAudio.origin !== new URL(baseURL).origin) {
+      throw new Error("Endereço de áudio externo não autorizado.");
+    }
+
+    // 5. Baixa o WAV no servidor
+    const audio = await fetch(urlAudio);
+
+    if (!audio.ok) {
+      throw new Error("Não foi possível baixar o áudio gerado.");
+    }
+
+    const bufferAudio = Buffer.from(
+      await audio.arrayBuffer()
+    );
+
+    if (!bufferAudio.length) {
+      throw new Error("O arquivo de áudio está vazio.");
+    }
+
+    // 6. Entrega o WAV ao navegador
+    res.setHeader("Content-Type", "audio/wav");
+    res.setHeader("Content-Length", bufferAudio.length);
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).send(bufferAudio);
+
+  } catch (erro) {
+    console.error("Erro VoxCPM2:", erro);
+
+    return res.status(502).json({
+      erro: "Não foi possível gerar a voz pelo VoxCPM2.",
+      detalhe: erro.message
+    });
   }
 }
