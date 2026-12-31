@@ -1,77 +1,36 @@
-import os
-import tempfile
+
+# ==========================================
+# DUELO DA REALIDADE - ARQUIVO APP.PY
+# ==========================================
 
 import gradio as gr
-import spaces
-import soundfile as sf
 
-from voxcpm import VoxCPM
+from voz import gerar_voz
 
 
 # ==========================================
-# DUELO DA REALIDADE - MOTOR DE VOZ VOXCPM2
+# DUELO DA REALIDADE - INTERFACE VOXCPM2
 # ==========================================
 
-MODEL_ID = "openbmb/VoxCPM2"
-
-print("Iniciando carregamento do VoxCPM2...")
-
-# O modelo deve ser carregado no nível principal
-# para compatibilidade com Hugging Face ZeroGPU.
-model = VoxCPM.from_pretrained(
-    MODEL_ID,
-    load_denoiser=False,
-    optimize=False,
-    device="cuda"
-)
-
-print("VoxCPM2 carregado com sucesso!")
-
-
-@spaces.GPU(duration=120)
-def gerar_voz(texto):
-
-    texto = (texto or "").strip()
-
-    if not texto:
-        raise gr.Error("Digite um texto para gerar a voz.")
-
-    if len(texto) > 1200:
-        raise gr.Error("Limite de 1200 caracteres por geração.")
+def gerar_voz_interface(texto):
 
     try:
-        audio = model.generate(
-        text=texto,
-        cfg_value=2.0,
-        inference_timesteps=10
-)
-
-        arquivo = tempfile.NamedTemporaryFile(
-            suffix=".wav",
-            delete=False
-        )
-
-        caminho = arquivo.name
-        arquivo.close()
-
-        sf.write(
-            caminho,
-            audio,
-            model.tts_model.sample_rate
-        )
-
-        return caminho
+        return gerar_voz(texto)
 
     except Exception as erro:
         print(f"Erro na geração de voz: {erro}")
-        raise gr.Error(f"Não foi possível gerar o áudio: {erro}")
+        raise gr.Error(
+            f"Não foi possível gerar o áudio: {erro}"
+        )
 
 
 # ==========================================
 # INTERFACE E API GRADIO
 # ==========================================
 
-with gr.Blocks(title="Duelo da Realidade - VoxCPM2") as demo:
+with gr.Blocks(
+    title="Duelo da Realidade - VoxCPM2"
+) as demo:
 
     gr.Markdown(
         """
@@ -99,11 +58,12 @@ with gr.Blocks(title="Duelo da Realidade - VoxCPM2") as demo:
     )
 
     botao.click(
-        fn=gerar_voz,
+        fn=gerar_voz_interface,
         inputs=texto,
         outputs=audio,
         api_name="gerar_voz"
     )
+
 
 demo.queue(max_size=8)
 
