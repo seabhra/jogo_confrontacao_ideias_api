@@ -24,16 +24,28 @@
       <span class="rotulo" id="quemFala">FRASE DE TREINAMENTO</span>
       <h3 id="fraseTreino"></h3>
     </div>
-    <!-- Painel de Gravação -->
-    <div class="painel-gravacao" id="painelGravacao">
-      <button id="btnGravar" class="btn-gravar">🎤 Segure para Falar</button>
-      <p class="dica-gravacao">Segure, leia a frase acima com a sua voz e solte. A próxima fala aparece sozinha.</p>
-      <button id="btnRefazer" class="btn-link" hidden>↩ Refazer a fala anterior</button>
-      <!-- Transcrição em Tempo Real -->
-      <div class="transcricao-box" id="transcricaoBox" hidden>
-        <span class="label-trans">Sua voz detectada:</span>
-        <p id="textoTranscrito">...</p>
-      </div>
+
+<!-- Painel de Gravação -->
+ <!-- Gravação da voz de referência -->
+<div class="painel-gravacao" id="painelGravacao">
+  <span class="rotulo">SUA VOZ — REFERÊNCIA PARA AS DUAS PERSONAGENS</span>
+
+  <button id="btnGravar" class="btn-gravar" type="button">
+    🎤 Gravar minha voz
+  </button>
+
+  <p class="dica-gravacao" id="statusGravacao">
+    Grave de 5 a 15 segundos falando naturalmente.
+    Essa gravação será usada nas duas personagens.
+  </p>
+
+  <audio id="previewVoz" controls hidden></audio>
+
+  <button id="btnRefazer" class="btn-link" type="button" hidden>
+    ↩ Gravar novamente
+  </button>
+</div>
+
     </div>
     <div class="audio-viz" id="audioViz">
       <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
