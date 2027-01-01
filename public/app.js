@@ -101,25 +101,35 @@ function avatarFicticio(pele, cabelo, roupa) {
   };
 }
 
-const avatarPadrao = avatarFicticio(
+
+
+const avatarConvicta = avatarFicticio(
   '#d9a27d',
   '#2a1a14',
   '#7a2336'
 );
 
+const avatarVerificadora = avatarFicticio(
+  '#bd8565',
+  '#211c35',
+  '#176b57'
+);
+
 const avatares = {
   convicta: {
-    ...avatarPadrao,
-    boca: { ...avatarPadrao.boca },
-    nome: 'Pessoa Convicta'
+    ...avatarConvicta,
+    boca: { ...avatarConvicta.boca },
+    nome: 'PESSOA CONVICTA'
   },
 
   verificadora: {
-    ...avatarPadrao,
-    boca: { ...avatarPadrao.boca },
-    nome: 'Pessoa Verificadora'
+    ...avatarVerificadora,
+    boca: { ...avatarVerificadora.boca },
+    nome: 'PESSOA VERIFICADORA'
   }
 };
+
+
 
 // ---------- DESENHO DOS AVATARES ----------
 
@@ -212,83 +222,163 @@ function quebrarLinhas(texto, largura) {
   return linhas;
 }
 
+
 function quadro(t) {
-  ctx.fillStyle = '#0b1024';
+  // FUNDO DO PALCO
+  const fundo = ctx.createLinearGradient(0, 0, 1280, 720);
+  fundo.addColorStop(0, '#101329');
+  fundo.addColorStop(0.5, '#080d20');
+  fundo.addColorStop(1, '#101329');
+
+  ctx.fillStyle = fundo;
   ctx.fillRect(0, 0, 1280, 720);
+
+  // DIVISÃO CENTRAL
+  ctx.fillStyle = '#ffffff10';
+  ctx.fillRect(636, 65, 2, 440);
+
+  // IDENTIFICAÇÃO DAS DUAS ÁREAS
+  const personagens = [
+    {
+      chave: 'convicta',
+      x: 100,
+      cor: COR.convicta,
+      titulo: 'CONVICÇÃO'
+    },
+    {
+      chave: 'verificadora',
+      x: 760,
+      cor: COR.verificadora,
+      titulo: 'VERIFICAÇÃO'
+    }
+  ];
 
   const piscar = estado.rodando
     ? Math.sin(t / 400) * 3
     : 0;
 
-  for (const [chave, x] of [
-    ['convicta', 100],
-    ['verificadora', 760]
-  ]) {
-    const ativo = estado.quem === chave;
+  for (const p of personagens) {
+    const ativo = estado.quem === p.chave;
+    const av = avatares[p.chave];
 
-    let avRender = avatares[chave];
+    // IDENTIFICAÇÃO SUPERIOR
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 17px system-ui';
+    ctx.fillStyle = p.cor;
+
+    ctx.fillText(
+      p.titulo,
+      p.x + 210,
+      35
+    );
+
+    // DESTAQUE DA PERSONAGEM ATIVA
+    if (ativo) {
+      ctx.save();
+      ctx.shadowColor = p.cor;
+      ctx.shadowBlur = 25;
+      ctx.strokeStyle = p.cor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(p.x - 12, 43, 444, 444, 32);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    let avRender = av;
 
     if (video && ativo && !video.el.paused) {
       recortar(video.el, video.quadro);
 
       avRender = {
         img: video.quadro,
-        boca: avatares[chave].boca
+        boca: av.boca
       };
     }
 
+    // AVATAR
     desenharAvatar(
       avRender,
-      x,
-      50 + (ativo && !video ? piscar : 0),
+      p.x,
+      55 + (ativo && !video ? piscar : 0),
       420,
       ativo && !video ? estado.abertura : 0,
       ativo,
-      COR[chave],
-      chave === 'verificadora'
+      p.cor,
+      p.chave === 'verificadora'
     );
 
-    ctx.fillStyle = COR[chave];
-    ctx.font = 'bold 26px system-ui';
+    // NOME
+    ctx.fillStyle = p.cor;
+    ctx.font = 'bold 24px system-ui';
     ctx.textAlign = 'center';
 
     ctx.fillText(
-      avatares[chave].nome,
-      x + 210,
-      510
+      av.nome,
+      p.x + 210,
+      515
     );
+
+    // INDICADOR DE FALA
+    if (ativo) {
+      ctx.fillStyle = p.cor;
+      ctx.font = 'bold 15px system-ui';
+
+      ctx.fillText(
+        '● FALANDO',
+        p.x + 210,
+        535
+      );
+    }
   }
 
+  // AVISO DE ENCENAÇÃO
   ctx.fillStyle = '#98a2c9';
-  ctx.font = '18px system-ui';
+  ctx.font = '14px system-ui';
   ctx.textAlign = 'right';
 
   ctx.fillText(
     'ENCENAÇÃO · VOZ E VÍDEO SINTÉTICOS (IA)',
     1260,
-    28
+    25
   );
 
+  // LEGENDA
   if (estado.legenda) {
-    ctx.fillStyle = '#000000b0';
-    ctx.fillRect(40, 535, 1200, 165);
+    ctx.fillStyle = '#050817';
+    ctx.globalAlpha = 0.94;
+    ctx.beginPath();
+    ctx.roundRect(35, 555, 1210, 145, 16);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    const corLegenda =
+      estado.quem === 'convicta'
+        ? COR.convicta
+        : COR.verificadora;
+
+    ctx.fillStyle = corLegenda;
+    ctx.fillRect(55, 575, 5, 105);
 
     ctx.textAlign = 'center';
+    ctx.font = 'bold 17px system-ui';
 
-    if (estado.quem === 'convicta') {
-      ctx.fillStyle = '#ffd23a';
-      ctx.font = 'bold 18px system-ui';
-      ctx.fillText(
-        'PERSONAGEM — FALA GERADA POR IA',
-        640,
-        560
-      );
-    }
+    ctx.fillText(
+      estado.quem
+        ? avatares[estado.quem].nome
+        : 'DIÁLOGO',
+      640,
+      583
+    );
 
     ctx.fillStyle = '#eef1ff';
-    ctx.font = '28px system-ui';
+    ctx.font = '24px system-ui';
 
-    const linhas = quebrarLinhas(estado.legenda, 1140);
+    const linhas = quebrarLinhas(
+      estado.legenda,
+      1110
+    );
+
     const paginas = Math.ceil(linhas.length / 3);
 
     const pag = Math.min(
@@ -298,8 +388,12 @@ function quadro(t) {
 
     linhas
       .slice(pag * 3, pag * 3 + 3)
-      .forEach((l, i) => {
-        ctx.fillText(l, 640, 598 + i * 38);
+      .forEach((linha, i) => {
+        ctx.fillText(
+          linha,
+          640,
+          615 + i * 29
+        );
       });
   }
 
@@ -1165,18 +1259,21 @@ $('#rngBoca').addEventListener('input', e => {
   avatares.verificadora.boca.w = largura;
 });
 
-$('#btnAvatarPadrao').addEventListener('click', () => {
-  avatares.convicta.img = avatarPadrao.img;
-  avatares.verificadora.img = avatarPadrao.img;
 
-  avatares.convicta.boca = { ...avatarPadrao.boca };
-  avatares.verificadora.boca = { ...avatarPadrao.boca };
+$('#btnAvatarPadrao').addEventListener('click', () => {
+  avatares.convicta.img = avatarConvicta.img;
+  avatares.verificadora.img = avatarVerificadora.img;
+
+  avatares.convicta.boca = { ...avatarConvicta.boca };
+  avatares.verificadora.boca = { ...avatarVerificadora.boca };
 
   $('#rngBoca').value = 100;
   $('#inpImagem').value = '';
 
-  statusEl.textContent = 'Avatares fictícios restaurados.';
+  statusEl.textContent =
+    'Avatares fictícios originais restaurados.';
 });
+
 
 // ---------- EVENTOS DA INTERFACE ----------
 
