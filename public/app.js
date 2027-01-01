@@ -2,6 +2,7 @@
 /* Duelo da Realidade — VoxCPM2 + SadTalker
    Uma única voz de referência para as duas personagens.
    Imagens: avatar fictício ou imagem autorizada pelo usuário.
+   Download final: MP4 com áudio e vídeo.
 */
 "use strict";
 
@@ -327,7 +328,11 @@ function removerVideo() {
   if (!video) return;
 
   video.el.pause();
-  URL.revokeObjectURL(video.el.src);
+
+  if (video.el.src) {
+    URL.revokeObjectURL(video.el.src);
+  }
+
   video = null;
 }
 
@@ -358,7 +363,8 @@ async function carregarVideoBlob(blob) {
   video = {
     el,
     quadro: tela(),
-    parado
+    parado,
+    blob
   };
 
   return video;
@@ -382,10 +388,14 @@ async function gerarVideoSadTalker(imagemBase64, audioBlob) {
     });
 
     if (!respInit.ok) {
-      throw new Error('Falha ao iniciar SadTalker');
+      throw new Error('Falha ao iniciar SadTalker.');
     }
 
     const { id } = await respInit.json();
+
+    if (!id) {
+      throw new Error('A API não retornou o identificador do vídeo.');
+    }
 
     let tentativas = 0;
 
@@ -393,7 +403,7 @@ async function gerarVideoSadTalker(imagemBase64, audioBlob) {
       await espera(3000);
 
       const respCheck = await fetch(
-        `/api/ia/video?id=${id}`
+        `/api/ia/video?id=${encodeURIComponent(id)}`
       );
 
       if (!respCheck.ok) {
@@ -415,11 +425,30 @@ async function gerarVideoSadTalker(imagemBase64, audioBlob) {
 
         const videoBlob = await videoResp.blob();
 
-        return await carregarVideoBlob(videoBlob);
+        // Verifica a assinatura do formato MP4.
+        const cabecalho = new Uint8Array(
+          await videoBlob.slice(0, 12).arrayBuffer()
+        );
+
+        const assinaturaMP4 =
+          cabecalho.length >= 8 &&
+          String.fromCharCode(...cabecalho.slice(4, 8)) === 'ftyp';
+
+        if (!assinaturaMP4) {
+          throw new Error(
+            'O arquivo retornado pelo SadTalker não foi reconhecido como MP4.'
+          );
+        }
+
+        const mp4Blob = new Blob([videoBlob], {
+          type: 'video/mp4'
+        });
+
+        return await carregarVideoBlob(mp4Blob);
       }
 
       if (resultado.status === 'failed') {
-        throw new Error('Falha no processamento do vídeo');
+        throw new Error('Falha no processamento do vídeo.');
       }
 
       tentativas++;
@@ -428,11 +457,14 @@ async function gerarVideoSadTalker(imagemBase64, audioBlob) {
         `⏳ Processando vídeo... (${tentativas})`;
     }
 
-    throw new Error('Tempo limite excedido para geração do vídeo');
+    throw new Error('Tempo limite excedido para geração do vídeo.');
 
   } catch (e) {
     console.error(e);
-    statusEl.textContent = '⚠️ Erro no vídeo. Usando animação alternativa.';
+
+    statusEl.textContent =
+      '⚠️ Erro na geração do MP4: ' + e.message;
+
     return null;
   }
 }
@@ -485,6 +517,7 @@ async function bufferParaWav(buffer) {
 
   x.forEach((s, i) => {
     const amostra = Math.max(-1, Math.min(1, s));
+
     v.setInt16(
       44 + i * 2,
       amostra < 0 ? amostra * 32768 : amostra * 32767,
@@ -566,8 +599,10 @@ async function iniciarGravacaoVoz() {
 
     mediaRecorder.onerror = evento => {
       liberarMicrofone();
+
       $('#statusGravacao').textContent =
         'Erro durante a gravação do microfone.';
+
       console.error(evento.error);
     };
 
@@ -739,6 +774,7 @@ function tocarGravacaoIA({ buffer, marcas, videoEl }, falas) {
 
     if (videoEl) {
       videoEl.currentTime = 0;
+
       videoEl.play().catch(e => {
         console.warn('Erro ao reproduzir vídeo:', e);
       });
@@ -860,19 +896,25 @@ function lerRoteiro() {
   return falas;
 }
 
-// ---------- DOWNLOAD WAV ----------
+// ---------- DOWNLOAD MP4 ----------
 
-function disponibilizarDownload(blob) {
+function disponibilizarDownloadVideo(blob) {
   const link = $('#baixar');
+
+  if (!blob || !blob.size) {
+    throw new Error('Arquivo MP4 vazio ou inválido.');
+  }
 
   if (urlDownload) {
     URL.revokeObjectURL(urlDownload);
+    urlDownload = null;
   }
 
   urlDownload = URL.createObjectURL(blob);
 
   link.href = urlDownload;
-  link.download = 'duelo-da-realidade.wav';
+  link.download = 'duelo-da-realidade.mp4';
+  link.textContent = '⬇ Baixar vídeo completo (MP4)';
   link.hidden = false;
 }
 
@@ -898,6 +940,9 @@ async function iniciarDuelo() {
 
   $('#btnPlay').disabled = true;
   $('#btnStop').disabled = false;
+
+  // Oculta o MP4 anterior enquanto o novo é produzido.
+  $('#baixar').hidden = true;
 
   contextoAudio();
 
@@ -976,11 +1021,13 @@ async function iniciarDuelo() {
       roteiro: JSON.stringify(roteiro)
     };
 
-    // 3. GERAR WAV FINAL E DISPONIBILIZAR DOWNLOAD
+    // 3. GERAR WAV INTERMEDIÁRIO PARA O SADTALKER
 
     const wavBlob = await bufferParaWav(bufferFinal);
 
-    disponibilizarDownload(wavBlob);
+    // O WAV é utilizado internamente.
+    // O usuário receberá somente o MP4 final.
+    $('#baixar').hidden = true;
 
     if (!vivo()) return;
 
@@ -996,22 +1043,28 @@ async function iniciarDuelo() {
 
     if (!vivo()) return;
 
-    // 5. REPRODUZIR O DIÁLOGO
+    // 5. DISPONIBILIZAR O MP4 FINAL
 
-    if (videoObj) {
-      await tocarGravacaoIA(
-        {
-          ...dadosGravacao,
-          videoEl: videoObj.el
-        },
-        roteiro
-      );
+    if (videoObj && videoObj.blob) {
+      disponibilizarDownloadVideo(videoObj.blob);
+
+      statusEl.textContent =
+        '✓ Vídeo MP4 gerado. Pronto para baixar.';
     } else {
-      await tocarGravacaoIA(
-        dadosGravacao,
-        roteiro
+      throw new Error(
+        'O vídeo não foi gerado. Não foi possível disponibilizar o MP4.'
       );
     }
+
+    // 6. REPRODUZIR O DIÁLOGO
+
+    await tocarGravacaoIA(
+      {
+        ...dadosGravacao,
+        videoEl: videoObj.el
+      },
+      roteiro
+    );
 
   } catch (e) {
     console.error(e);
