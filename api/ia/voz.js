@@ -1,18 +1,41 @@
 
 // ==========================================
 // DUELO DA REALIDADE - VOXCPM2
-// Geração de voz via Hugging Face Gradio
+// Vercel -> Hugging Face Gradio
+// Entrada: texto + referência de voz em Base64
+// Saída: arquivo WAV
 // ==========================================
 
 const VOXCPM_URL = process.env.VOXCPM_API_URL;
-
+const HF_TOKEN = process.env.HF_TOKEN;
 const API_NAME = "gerar_voz";
+
+function localizarArquivo(obj) {
+  if (!obj) return null;
+
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      const encontrado = localizarArquivo(item);
+      if (encontrado) return encontrado;
+    }
+    return null;
+  }
+
+  if (typeof obj === "object") {
+    if (obj.url || obj.path) return obj;
+
+    for (const valor of Object.values(obj)) {
+      const encontrado = localizarArquivo(valor);
+      if (encontrado) return encontrado;
+    }
+  }
+
+  return null;
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
-    return res.status(405).json({
-      erro: "Use POST."
-    });
+    return res.status(405).json({ erro: "Use POST." });
   }
 
   if (!VOXCPM_URL) {
@@ -21,7 +44,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const texto = req.body?.texto;
+  const { texto, referencia_base64, mime } = req.body || {};
 
   if (
     typeof texto !== "string" ||
@@ -29,45 +52,122 @@ export default async function handler(req, res) {
     texto.length > 1200
   ) {
     return res.status(400).json({
-      erro: "O texto deve ter entre 1 e 1200 caracteres."
+      erro: "Texto inválido. Limite: 1200 caracteres."
+    });
+  }
+
+  if (
+    typeof referencia_base64 !== "string" ||
+    !referencia_base64.trim()
+  ) {
+    return res.status(400).json({
+      erro: "Grave sua voz antes de gerar o áudio."
     });
   }
 
   const baseURL = VOXCPM_URL.replace(/\/+$/, "");
+  const headers = HF_TOKEN
+    ? { Authorization: `Bearer ${HF_TOKEN}` }
+    : {};
 
   try {
-    // 1. Envia o texto para a fila Gradio
+    // 1. Converte a referência Base64 em arquivo
+    const referencia = Buffer.from(
+      referencia_base64,
+      "base64"
+    );
+
+    if (!referencia.length) {
+      throw new Error("A gravação de referência está vazia.");
+    }
+
+    if (referencia.length > 4 * 1024 * 1024) {
+      throw new Error("A gravação excede o limite de 4 MB.");
+    }
+
+    const extensao = String(mime || "").includes("mp4")
+      ? "m4a"
+      : String(mime || "").includes("wav")
+        ? "wav"
+        : "webm";
+
+    const arquivo = new Blob([referencia], {
+      type: mime || "audio/webm"
+    });
+
+    // 2. Envia a gravação para o armazenamento temporário Gradio
+    const formulario = new FormData();
+
+    formulario.append(
+      "files",
+      arquivo,
+      `referencia.${extensao}`
+    );
+
+    const upload = await fetch(
+      `${baseURL}/gradio_api/upload`,
+      {
+        method: "POST",
+        headers,
+        body: formulario
+      }
+    );
+
+    if (!upload.ok) {
+      throw new Error(
+        `Falha no envio da gravação: HTTP ${upload.status}`
+      );
+    }
+
+    const arquivos = await upload.json();
+    const caminho = Array.isArray(arquivos)
+      ? arquivos[0]
+      : null;
+
+    if (!caminho || typeof caminho !== "string") {
+      throw new Error("Gradio não retornou o arquivo enviado.");
+    }
+
+    // 3. Envia texto e referência ao VoxCPM2
     const envio = await fetch(
       `${baseURL}/gradio_api/call/${API_NAME}`,
       {
         method: "POST",
         headers: {
+          ...headers,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          data: [texto.trim()]
+          data: [
+            texto.trim(),
+            {
+              path: caminho,
+              meta: { _type: "gradio.FileData" }
+            }
+          ]
         })
       }
     );
 
     if (!envio.ok) {
       throw new Error(
-        `Falha ao enviar texto ao Gradio: HTTP ${envio.status}`
+        `Falha ao solicitar geração: HTTP ${envio.status}`
       );
     }
 
     const tarefa = await envio.json();
 
     if (!tarefa.event_id) {
-      throw new Error("O Gradio não retornou o identificador da tarefa.");
+      throw new Error("Gradio não retornou o identificador da tarefa.");
     }
 
-    // 2. Aguarda o processamento da voz
+    // 4. Aguarda o resultado
     const resultado = await fetch(
       `${baseURL}/gradio_api/call/${API_NAME}/${tarefa.event_id}`,
       {
         headers: {
-          "Accept": "text/event-stream"
+          ...headers,
+          Accept: "text/event-stream"
         }
       }
     );
@@ -78,7 +178,6 @@ export default async function handler(req, res) {
       );
     }
 
-    // 3. Lê o resultado enviado pelo Gradio via SSE
     const leitor = resultado.body.getReader();
     const decodificador = new TextDecoder();
 
@@ -87,7 +186,6 @@ export default async function handler(req, res) {
 
     while (true) {
       const { value, done } = await leitor.read();
-
       if (done) break;
 
       buffer += decodificador.decode(value, {
@@ -100,7 +198,7 @@ export default async function handler(req, res) {
       for (const evento of eventos) {
         const linha = evento
           .split("\n")
-          .find(l => l.startsWith("data:"));
+          .find(item => item.startsWith("data:"));
 
         if (!linha) continue;
 
@@ -121,42 +219,45 @@ export default async function handler(req, res) {
         }
 
         if (Array.isArray(dados)) {
-          dadosFinais = dados[0];
+          dadosFinais = dados;
         }
       }
     }
 
-    // 4. Localiza o arquivo WAV produzido pelo Gradio
-    const arquivoURL =
-      dadosFinais?.url ||
-      dadosFinais?.path;
+    // 5. Localiza o WAV retornado
+    const arquivoGerado = localizarArquivo(dadosFinais);
 
-    if (!arquivoURL) {
-      throw new Error("O Gradio não retornou o arquivo de áudio.");
+    const caminhoAudio =
+      arquivoGerado?.url ||
+      arquivoGerado?.path;
+
+    if (!caminhoAudio) {
+      throw new Error("Gradio não retornou o áudio gerado.");
     }
 
-    const urlAudio = new URL(arquivoURL, baseURL);
+    const urlAudio = new URL(caminhoAudio, baseURL);
 
     if (urlAudio.origin !== new URL(baseURL).origin) {
       throw new Error("Endereço de áudio externo não autorizado.");
     }
 
-    // 5. Baixa o WAV no servidor
-    const audio = await fetch(urlAudio);
+    // 6. Baixa e devolve o WAV ao navegador
+    const respostaAudio = await fetch(urlAudio, {
+      headers
+    });
 
-    if (!audio.ok) {
-      throw new Error("Não foi possível baixar o áudio gerado.");
+    if (!respostaAudio.ok) {
+      throw new Error("Não foi possível baixar o WAV.");
     }
 
     const bufferAudio = Buffer.from(
-      await audio.arrayBuffer()
+      await respostaAudio.arrayBuffer()
     );
 
     if (!bufferAudio.length) {
-      throw new Error("O arquivo de áudio está vazio.");
+      throw new Error("O WAV retornado está vazio.");
     }
 
-    // 6. Entrega o WAV ao navegador
     res.setHeader("Content-Type", "audio/wav");
     res.setHeader("Content-Length", bufferAudio.length);
     res.setHeader("Cache-Control", "no-store");
@@ -167,7 +268,7 @@ export default async function handler(req, res) {
     console.error("Erro VoxCPM2:", erro);
 
     return res.status(502).json({
-      erro: "Não foi possível gerar a voz pelo VoxCPM2.",
+      erro: "Falha na geração da voz clonada.",
       detalhe: erro.message
     });
   }
