@@ -693,6 +693,11 @@ async function iniciarGravacaoVoz() {
 
     mediaRecorder.onerror = evento => {
       liberarMicrofone();
+      console.log('Diagnóstico da gravação:', {
+  blocos: partesGravacao.length,
+  tamanho: partesGravacao.reduce((total, parte) => total + parte.size, 0),
+  mimeType: mediaRecorder?.mimeType
+});
 
       $('#statusGravacao').textContent =
         'Erro durante a gravação do microfone.';
