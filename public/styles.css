@@ -509,6 +509,13 @@ small {
   }
 }
 
+/* TELAS MENORES */
+@media (max-width: 700px) {
+  .tela > div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
 /* TABLETS E CELULARES */
 
 @media (max-width: 800px) {
