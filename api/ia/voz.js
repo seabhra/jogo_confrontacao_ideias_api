@@ -267,9 +267,17 @@ export default async function handler(req, res) {
   } catch (erro) {
     console.error("Erro VoxCPM2:", erro);
 
-    return res.status(502).json({
-      erro: "Falha na geração da voz clonada.",
-      detalhe: erro.message
+   const mensagem = erro.message || 'Erro desconhecido.';
+    const cotaEsgotada =
+      /quota|exceeded|zerogpu/i.test(mensagem);
+
+    return res.status(cotaEsgotada ? 429 : 502).json({
+      erro: cotaEsgotada
+        ? 'Cota do Hugging Face temporariamente esgotada.'
+        : 'Falha na geração da voz.',
+      detalhe: mensagem
     });
+    }
   }
-}
+
+ 
