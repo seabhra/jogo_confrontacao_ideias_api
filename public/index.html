@@ -31,55 +31,74 @@
         aria-label="Animação do duelo">
       </canvas>
 
-      <section class="centro-controle">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0;align-items:start">
 
-        <div class="topico-atual">
-          <span class="rotulo" id="quemFala">FRASE DE TREINAMENTO</span>
-          <h3 id="fraseTreino"></h3>
-        </div>
+  <section class="bloco">
+    <span class="rotulo">SUA IMAGEM (USADA NOS DOIS FALANTES)</span>
 
-        <!-- Referência única de voz para as duas personagens -->
-        <div class="painel-gravacao" id="painelGravacao">
+    <label class="check">
+      <input type="checkbox" id="chkConsent">
+      A imagem é minha, fictícia ou tenho autorização de quem aparece nela.
+    </label>
 
-          <span class="rotulo">
-            SUA VOZ — REFERÊNCIA PARA AS DUAS PERSONAGENS
-          </span>
+    <p class="dica">
+      ⚠️ O envio da imagem é obrigatório para prosseguir com a gravação de voz.
+    </p>
 
-          <button
-            id="btnGravar"
-            class="btn-gravar"
-            type="button">
-            🎤 Gravar minha voz
-          </button>
+    <input
+      type="file"
+      id="inpImagem"
+      accept="image/png,image/jpeg,image/webp"
+      disabled>
 
-          <p class="dica-gravacao" id="statusGravacao">
-            Grave de 5 a 15 segundos falando naturalmente.
-            Essa gravação será usada nas duas personagens.
-          </p>
+    <p class="dica" id="statusImagem" role="status">
+      Aguardando autorização e envio da imagem.
+    </p>
+  </section>
 
-          <audio
-            id="previewVoz"
-            controls
-            hidden>
-          </audio>
+  <section class="centro-controle">
 
-          <button
-            id="btnRefazer"
-            class="btn-link"
-            type="button"
-            hidden>
-            ↩ Gravar novamente
-          </button>
+    <div class="topico-atual">
+      <span class="rotulo" id="quemFala">FRASE DE TREINAMENTO</span>
+      <h3 id="fraseTreino">gravando a minha voz para teste para começar o jogo.</h3>
+    </div>
 
-        </div>
+    <div class="painel-gravacao" id="painelGravacao">
 
-        <div class="audio-viz" id="audioViz">
-          <div class="bar"></div>
-          <div class="bar"></div>
-          <div class="bar"></div>
-          <div class="bar"></div>
-          <div class="bar"></div>
-        </div>
+      <span class="rotulo">
+        SUA VOZ — REFERÊNCIA PARA AS DUAS PERSONAGENS
+      </span>
+
+      <p class="dica">
+        ⚠️ Grave sua voz após enviar a imagem. A gravação é obrigatória para iniciar o jogo.
+      </p>
+
+      <button id="btnGravar" class="btn-gravar" type="button">
+        🎤 Gravar minha voz
+      </button>
+
+      <p class="dica-gravacao" id="statusGravacao">
+        Grave de 5 a 15 segundos falando naturalmente.
+      </p>
+
+      <audio id="previewVoz" controls hidden></audio>
+
+      <button id="btnRefazer" class="btn-link" type="button" hidden>
+        ↩ Gravar novamente
+      </button>
+
+    </div>
+
+    <div class="audio-viz" id="audioViz">
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+
+  </section>
+</div>
 
       </section>
 
