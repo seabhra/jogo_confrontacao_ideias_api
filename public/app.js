@@ -28,6 +28,7 @@ const estado = {
   referenciaVoz: null,
   referenciaWav: null,
   referenciaBase64: null,
+  imagemCarregada: false,
   gravacao: null
 };
 
@@ -653,7 +654,13 @@ function liberarMicrofone() {
   }
 }
 
-async function iniciarGravacaoVoz() {
+  async function iniciarGravacaoVoz() {
+  if (!$('#chkConsent').checked || !estado.imagemCarregada) {
+    $('#statusDebate').textContent =
+      '⚠️ Envie sua imagem e confirme a autorização antes de gravar sua voz.';
+    return;
+  }
+
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error(
@@ -1022,11 +1029,15 @@ function disponibilizarDownloadVideo(blob) {
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
 async function iniciarDuelo() {
-  if (estado.processandoIA) return;
+  if (!$('#chkConsent').checked || !estado.imagemCarregada) {
+    statusEl.textContent =
+      '⚠️ Envie sua imagem e confirme a autorização antes de iniciar o jogo.';
+    return;
+  }
 
   if (!estado.referenciaBase64) {
     statusEl.textContent =
-      '⚠️ Primeiro grave sua voz de referência.';
+      '⚠️ Grave sua voz antes de iniciar o jogo.';
     return;
   }
 
@@ -1203,11 +1214,14 @@ $('#chkConsent').addEventListener('change', e => {
   const autorizado = e.target.checked;
 
   $('#inpImagem').disabled = !autorizado;
-  $('#inpVideo').disabled = !autorizado;
+ 
 });
 
 $('#inpImagem').addEventListener('change', async e => {
   const arq = e.target.files[0];
+  if (!arq) return;
+
+estado.imagemCarregada = false;
 
   if (!arq) return;
 
@@ -1231,11 +1245,7 @@ $('#inpImagem').addEventListener('change', async e => {
       600
     );
 
-    const boca = {
-      x: 300,
-      y: 400,
-      w: Number($('#rngBoca').value)
-    };
+  
 
     // A mesma imagem será usada nas duas personagens.
     Object.assign(avatares.convicta, {
@@ -1246,7 +1256,13 @@ $('#inpImagem').addEventListener('change', async e => {
     Object.assign(avatares.verificadora, {
       img: c,
       boca: { ...boca }
+
+      
     });
+estado.imagemCarregada = true;
+
+$('#statusImagem').textContent =
+  '✓ Imagem carregada. Agora você pode gravar sua voz.';
 
     statusEl.textContent =
       'Imagem autorizada carregada para as duas personagens.';
@@ -1257,27 +1273,6 @@ $('#inpImagem').addEventListener('change', async e => {
   }
 });
 
-$('#rngBoca').addEventListener('input', e => {
-  const largura = Number(e.target.value);
-
-  avatares.convicta.boca.w = largura;
-  avatares.verificadora.boca.w = largura;
-});
-
-
-$('#btnAvatarPadrao').addEventListener('click', () => {
-  avatares.convicta.img = avatarConvicta.img;
-  avatares.verificadora.img = avatarVerificadora.img;
-
-  avatares.convicta.boca = { ...avatarConvicta.boca };
-  avatares.verificadora.boca = { ...avatarVerificadora.boca };
-
-  $('#rngBoca').value = 100;
-  $('#inpImagem').value = '';
-
-  statusEl.textContent =
-    'Avatares fictícios originais restaurados.';
-});
 
 
 // ---------- EVENTOS DA INTERFACE ----------
